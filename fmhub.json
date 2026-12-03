@@ -1,10 +1,10 @@
 {
-  "what": "Live 3-piece blues & funk backing band for the FM-1. Features 19 grooves, 25 lead voices with Easy Lead scale-lock, 5-level Band Heat escalation, style-matched intros/outros, Chocolate footswitch control, and an animated 8-bit stage with a chord-flashing Tweed amp.",
+  "what": "Live 3-piece blues & funk backing band for the FM-1. Sampled grand piano, tonewheel organ, real bass, jazz drums, sax & guitar, 30 beats, 25 bass lines, 2-slot 15-FX lead pedalboard with trombone glide, Easy Lead, Play In / Transpose, Chocolate pedal, and 8-bit stage.",
   "author": "Brian Provost",
   "kinds": ["groove", "synth"],
   "cheat": "https://provostprovost.github.io/blues/",
   "play": "https://joakimeriksson.github.io/fm1-emu/?package=https://provostprovost.github.io/blues/bluesbox.fwsc&name=BLUES%20BOX&mhz=60",
   "image": "docs/card.jpg",
   "color": "#F59E0B",
-  "sounds": "none"
+  "sounds": "CC BY 3.0: Salamander Grand Piano V3 by Alexander Holm (via Erik37); CC0: Karoryfer Samples (Growlybass, Meatbass, Black And Green Guitars) and Versilian Studios (Virtuosity Drums, VCSL Tenor Sax); everything else synthesized in code"
 }

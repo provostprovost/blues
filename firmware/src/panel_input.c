@@ -366,7 +366,7 @@ void panel_poll_inputs(HarmonyState *hs, PresetConfig *presets, uint8_t *active_
     uint8_t sel_held = (hal_get_btns_mask() & (1u << BTN_SEL)) != 0;
 
     // 1. Buttons
-    uint16_t btn_edges = hal_get_btn_edges();
+    uint32_t btn_edges = hal_get_btn_edges();
     if (btn_edges & (1u << BTN_PLAY)) {
         if (!hs->is_playing) {
             harmony_start_playback(hs, (GrooveStyle)p->groove_style, 0);
@@ -849,11 +849,16 @@ void panel_poll_inputs(HarmonyState *hs, PresetConfig *presets, uint8_t *active_
 
 void panel_update_leds(const HarmonyState *hs, uint8_t active_preset_idx) {
     (void)active_preset_idx;
-    uint16_t btns_mask = hal_get_btns_mask();
+    uint32_t btns_mask = hal_get_btns_mask();
 
-    // Soft dim backlight on all 14 function buttons so they stay visible in low light;
+    // Soft dim backlight on all function buttons so they stay visible in low light;
     // held buttons and selected active states light up full bright.
-    for (uint8_t b = 0; b < 14; b++) {
+#if BOARD_SMK37
+    const uint8_t num_btns = 18u;
+#else
+    const uint8_t num_btns = 14u;
+#endif
+    for (uint8_t b = 0; b < num_btns; b++) {
         hal_set_btn_led_glow(b, 1);
         if (b != BTN_PLAY) {
             hal_set_btn_led(b, (btns_mask & (1u << b)) ? 1 : 0);

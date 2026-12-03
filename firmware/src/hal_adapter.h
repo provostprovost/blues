@@ -145,8 +145,8 @@ static inline void hal_dump_ppm(const char *filename) {
 }
 
 static inline uint32_t hal_get_note_edges(void) { return 0; }
-static inline uint16_t hal_get_btn_edges(void) { return 0; }
-static inline uint16_t hal_get_btns_mask(void) { return 0; }
+static inline uint32_t hal_get_btn_edges(void) { return 0; }
+static inline uint32_t hal_get_btns_mask(void) { return 0; }
 static inline uint32_t hal_get_keys_mask(void) { return 0; }
 static inline uint8_t  hal_get_glo_held(void) { return 0; }
 static inline uint8_t  hal_get_zone1_held(void) { return 0; }
@@ -253,11 +253,11 @@ static inline void     hal_blit_sprite_2x(int x, int y, int w, int h, const uint
 static inline void     hal_dump_ppm(const char *filename) { (void)filename; }
 
 static inline uint32_t hal_get_note_edges(void) { return fm1_input_note_edges(); }
-static inline uint16_t hal_get_btn_edges(void) {
+static inline uint32_t hal_get_btn_edges(void) {
     uint32_t rel = 0;
-    return (uint16_t)fm1_input_edges(&rel);
+    return fm1_input_edges(&rel);
 }
-static inline uint16_t hal_get_btns_mask(void) { return (uint16_t)fm1_in.buttons; }
+static inline uint32_t hal_get_btns_mask(void) { return fm1_in.buttons; }
 static inline uint32_t hal_get_keys_mask(void) { return fm1_in.notes; }
 static inline uint8_t  hal_get_glo_held(void) { return (fm1_in.buttons & (1 << BTN_GLO)) != 0; }
 static inline uint8_t  hal_get_zone1_held(void) { return (fm1_in.notes & 0x0FFF) != 0; }
