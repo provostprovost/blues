@@ -6,5 +6,5 @@
   "play": "https://joakimeriksson.github.io/fm1-emu/?package=https://provostprovost.github.io/blues/bluesbox.fwsc&name=BLUES%20BOX&mhz=60",
   "image": "docs/card.jpg",
   "color": "#F59E0B",
-  "sounds": "CC BY 3.0: Salamander Grand Piano V3 by Alexander Holm (via Erik37); CC0: Karoryfer Samples (Growlybass, Meatbass, Black And Green Guitars) and Versilian Studios (Virtuosity Drums, VCSL Tenor Sax); everything else synthesized in code"
+  "sounds": "licensed: Salamander Grand Piano V3 by Alexander Holm (via Erik37) + Karoryfer & Versilian CC0 samples, CC BY 3.0"
 }
