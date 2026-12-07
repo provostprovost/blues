@@ -143,7 +143,45 @@ static const DrumPat DRUM_PATS[NUM_GROOVES] = {
       "x.....x.x......." "x.....x.x.....x.",
       "....X.......X..g" "....X.......X...",
       "XgxgXgxgXgxgXgxg" "XgxgXgxgXgxgXgxg",
-      "X.x.X.x.X.x.X.x." "X.x.X.x.X.x.X.x.", 0 }
+      "X.x.X.x.X.x.X.x." "X.x.X.x.X.x.X.x.", 0 },
+    /* 20 LATIN ROCK: Santana-style ride bell + syncopated kick & rim/tom clave */
+    { 16, 2, DPF_RIDE_DEFAULT,
+      "x.....x...x....." "x.....x...x...x.",
+      "....r..g..r.X..." "....r..g..r.X..g",
+      "....p.......p..." "....p.......p...",
+      "b.x.b.x.b.x.b.x." "b.x.b.x.b.x.b.x.",
+      "........h...l..." "......h...h.l..." },
+    /* 21 BOSSA BLUES: 3-2 cross-stick clave, soft samba bass drum, crisp 8th hat */
+    { 16, 2, 0,
+      "x..xx...x..xx..." "x..xx...x..xx...",
+      "r..r..r...r..r.." "r..r..r...r...r.",
+      "x.x.x.x.x.x.x.x." "x.x.x.x.x.x.x.x.",
+      "x.x.x.x.x.x.x.x." "x.x.x.x.x.x.x.x.", 0 },
+    /* 22 BOOM-BAP: swung 16th neo-soul / J Dilla pocket */
+    { 16, 2, 0,
+      "x......x.x......" "x.....x..x....x.",
+      "....X.......X..g" "....X..g....X...",
+      "X.x.X.x.X.x.X.x." "X.x.X.x.X.x.X.o.",
+      "X.x.X.x.X.x.X.x." "X.x.X.x.X.x.X.x.", 0 },
+    /* 23 REGGAE ONE-DROP: open beat 1, kick + cross-stick landing together on beat 3 */
+    { 16, 2, 0,
+      "........X......." "........X....x..",
+      "........r......." "........r...g...",
+      "x.x.x.o.x.x.x.o." "x.x.x.o.x.x.x.o.",
+      "x.x.x.x.x.x.x.x." "x.x.x.x.x.x.x.x.", 0 },
+    /* 24 HALFTIME HEAVY: massive slow-rock pocket with backbeat on beat 3 */
+    { 16, 2, 0,
+      "X.....x...x....." "X.....x...x.x...",
+      "........X......g" "........X...g...",
+      "X.x.X.x.X.x.X.o." "X.x.X.x.X.x.X.o.",
+      "X.x.X.x.X.x.X.x." "X.x.X.x.X.x.X.x.", 0 },
+    /* 25 AFROBEAT: driving syncopated kick + busy ride bell & snare cross-rhythm */
+    { 16, 2, DPF_RIDE_DEFAULT,
+      "x..x..x...x..x.." "x..x..x...x...x.",
+      "....g.X..g..X..g" "....g.X..g.gX...",
+      "....p.......p..." "....p.......p...",
+      "b.x.b.b.x.b.x.b." "b.x.b.b.x.b.x.b.",
+      ".............h.l" "..........h..l.." }
 };
 
 /* Fills. '~' in the snare lane: the beat plays on at that step; from the first other character the fill has the kit */
@@ -274,7 +312,42 @@ static const BassRiff BASS_RIFFS[NUM_BASS_STYLES - NUM_CLASSIC_BASS_STYLES] = {
         { "1--V--S--Z--", "1--2--m--3--" },
         { "1--3--5--3--", "4--d--5--7--" } },
       { "1--3--5--n--", "1--2--w--a--", "1--7--6--n--", "1--5-5w--a--" },
-      "1--n--1--n--" }
+      "1--n--1--n--" },
+    /* LATIN TUMBAO: anticipated & of 2 and beat 4 (Afro-Cuban / Santana) */
+    { 16, 3, 2,
+      { { "1-----5-----8---", "......5-----1---" },
+        { "1-----3-----5---", "......7-----5---" },
+        { "1-----5---5-8---", "......7---5-3---" }, { 0, 0 } },
+      { "1-----5-----n---", "1-----3-----n---", 0, 0 },
+      "1-----n-1-----n-" },
+    /* REGGAE ONE-DROP: deep pocket, space on beat 1, syncopated 3 & 4 */
+    { 16, 3, 2,
+      { { "....1-..5---1---", "....1-..3-5-7---" },
+        { "1-......5---3---", "....1-..V---1---" },
+        { "....1-..5-7-8---", "....1-..7-5-3---" }, { 0, 0 } },
+      { "....1-..5---n---", "1-......5---n---", 0, 0 },
+      "....1-n-....1-n-" },
+    /* BOSSA 2-FEEL: dotted-quarter + eighth root-fifth pulse */
+    { 16, 3, 2,
+      { { "1-----1-5-----5-", "1-----1-5-----V-" },
+        { "1-----3-5-----6-", "5-----3-1-----V-" },
+        { "1-----1-5---3-5-", "1-----1-7---5-3-" }, { 0, 0 } },
+      { "1-----1-5-----n-", "1-----3-w-----a-", 0, 0 },
+      "1-----n-1-----n-" },
+    /* SLAP OCTAVE: funky 16th-note octave pops & dead-note ghosts */
+    { 16, 3, 2,
+      { { "1-.x8-.x1-.x7-8-", "1-.x8-.x5-.x7-8-" },
+        { "1-x-8-..x-1-7-8-", "1-x-8-..5-7-8-7-" },
+        { "1-.x1-8-.x7-1-..", "1-.x1-8-.x5-6-7-" }, { 0, 0 } },
+      { "1-.x8-.x1-..w-a-", "1-.x8-.x5-..n-..", 0, 0 },
+      "1-.x8-n-1-.x8-n-" },
+    /* MODAL PEDAL: hypnotic tonic pedal with upper-octave b7-1-b3 riffs */
+    { 16, 3, 2,
+      { { "1---1-..1-..7-8-", "1---1-..7-8-m-1-" },
+        { "1-----1-..7-1-..", "1-----1-..5-7-8-" },
+        { "1-..1-..7-1-..5-", "1-..1-..7-8-7-5-" }, { 0, 0 } },
+      { "1---1-..1-..w-a-", "1-----1-..5-n---", 0, 0 },
+      "1---n---1---n---" }
 };
 
 /* ---- the grid ---- */
@@ -499,7 +572,8 @@ static uint8_t bass_root_of(uint8_t pitch_class) {
 
 /* a riff character as a note; 0: no note */
 static uint8_t bass_riff_note(char c, uint8_t root, ChordQuality q, uint8_t target, uint8_t last) {
-    uint8_t minor = (q == CHORD_MIN7 || q == CHORD_DIM7);
+    uint8_t minor = (q == CHORD_MIN7 || q == CHORD_DIM7 || q == CHORD_MIN7B5);
+    uint8_t flat5 = (q == CHORD_DIM7 || q == CHORD_MIN7B5);
     int n, t = target;
     /* the next chord's root in the octave the line is in, so an approach note leads into it instead of leaping */
     if (c == 'a' || c == 'A' || c == 'w' || c == 'n') {
@@ -513,9 +587,9 @@ static uint8_t bass_riff_note(char c, uint8_t root, ChordQuality q, uint8_t targ
         case '3': n = root + (minor ? 3 : 4); break;
         case '4': n = root + 5; break;
         case 'd': n = root + 6; break;
-        case '5': n = root + ((q == CHORD_DIM7) ? 6 : 7); break;
+        case '5': n = root + (flat5 ? 6 : 7); break;
         case '6': n = root + 9; break;
-        case '7': n = root + ((q == CHORD_DIM7) ? 9 : 10); break;
+        case '7': n = root + ((q == CHORD_DIM7) ? 9 : (q == CHORD_MAJ7) ? 11 : 10); break;
         case '8': n = root + 12; break;
         case 'V': n = (root >= 45) ? root - 5 : root + 7; break;
         case 'S': n = (root >= 43) ? root - 3 : root + 9; break;

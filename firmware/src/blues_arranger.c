@@ -81,7 +81,31 @@ static const GrooveTemplate GROOVE_TEMPLATES[NUM_GROOVES] = {
     { GROOVE_SWAMP_ROCK, 0, // Lucinda "Righteously" Swamp Rock: driving 16th-note hats + double-time swamp pocket (~104 BPM)
       {127,0,98,0,  0,0,108,0, 122,0,98,0,  0,0,108,0},
       {0,0,122,0,   0,0,0,0,   0,0,122,0,   0,0,90,0},
-      {115,82,102,82, 115,82,102,82, 115,82,102,82, 115,82,102,82} }
+      {115,82,102,82, 115,82,102,82, 115,82,102,82, 115,82,102,82} },
+    { GROOVE_LATIN_ROCK, 0, // Santana Latin Rock: straight 16th ride bell + tumbao syncopation
+      {127,0,0,0,   0,0,112,0, 0,0,115,0,   0,0,0,0},
+      {0,0,105,0,   0,0,112,0, 0,0,100,0,   0,0,108,0},
+      {120,75,105,75, 120,75,105,75, 120,75,105,75, 120,75,105,75} },
+    { GROOVE_BOSSA_BLUES, 0, // Bossa Nova Blues: cross-stick clave + gentle 2-feel
+      {115,0,0,95,  0,0,105,0, 0,0,95,0,    0,0,100,0},
+      {105,0,0,90,  0,0,100,0, 0,0,95,0,    0,0,0,0},
+      {95,0,85,0,   95,0,85,0, 95,0,85,0,   95,0,85,0} },
+    { GROOVE_BOOM_BAP, 38, // Swung 16th Neo-Soul / Boom-Bap pocket
+      {127,0,0,0,   0,0,0,96,  0,115,0,0,   0,0,0,0},
+      {110,0,0,0,   0,0,95,0,  0,0,0,0,     92,0,0,0},
+      {112,0,92,0,  112,0,92,0, 112,0,92,0, 112,0,92,0} },
+    { GROOVE_REGGAE_DROP, 25, // Reggae One-Drop: open beat 1, heavy beat 3, offbeat skank
+      {0,0,0,0,     0,0,0,0,   127,0,0,0,   0,0,0,0},
+      {0,0,0,0,     108,0,0,0, 0,0,0,0,     108,0,0,0},
+      {95,0,85,0,   95,0,105,0, 95,0,85,0,  95,0,105,0} },
+    { GROOVE_HALFTIME_HEAVY, 0, // Half-time slow heavy blues: big snare on 3
+      {127,0,0,0,   0,0,110,0, 0,0,118,0,   0,0,0,0},
+      {118,0,0,0,   0,0,0,0,   112,0,0,0,   0,0,92,0},
+      {118,0,98,0,  118,0,98,0, 118,0,98,0, 118,0,110,0} },
+    { GROOVE_AFROBEAT, 0, // Afrobeat pocket: driving syncopated kick + bell
+      {127,0,0,100, 0,0,115,0, 0,0,110,0,   0,105,0,0},
+      {112,0,0,95,  0,0,105,0, 0,0,110,0,   0,0,98,0},
+      {115,80,105,80, 115,80,105,80, 115,80,105,80, 115,80,105,80} }
 };
 
 static uint16_t g_hmnz_lfsr = 0x5EEDu;
@@ -110,7 +134,7 @@ uint8_t bass_compute_note(ChordContext current, ChordContext next, uint8_t beat,
     } else if (sub_idx == 2) {
         note = curr_root + 7;  // 5th
     } else if (sub_idx == 1 && variation > 75) {
-        note = curr_root + ((current.quality == CHORD_MIN7 || current.quality == CHORD_DIM7) ? 3 : 4);
+        note = curr_root + ((current.quality == CHORD_MIN7 || current.quality == CHORD_DIM7 || current.quality == CHORD_MIN7B5) ? 3 : 4);
     } else if (sub_idx == 3 && variation > 75 && next_target != curr_root) {
         note = (next_target > 40) ? (next_target - 1) : (next_target + 1);
     } else {
@@ -119,14 +143,14 @@ uint8_t bass_compute_note(ChordContext current, ChordContext next, uint8_t beat,
                 note = curr_root;
                 break;
             case 1:
-                if (current.quality == CHORD_MIN7 || current.quality == CHORD_DIM7) {
+                if (current.quality == CHORD_MIN7 || current.quality == CHORD_DIM7 || current.quality == CHORD_MIN7B5) {
                     note = curr_root + 3;
                 } else {
                     note = curr_root + 4;
                 }
                 break;
             case 2:
-                if (current.quality == CHORD_DIM7) {
+                if (current.quality == CHORD_DIM7 || current.quality == CHORD_MIN7B5) {
                     note = curr_root + 6;
                 } else {
                     note = curr_root + 7; // Solid 5th on Beat 3
@@ -136,7 +160,9 @@ uint8_t bass_compute_note(ChordContext current, ChordContext next, uint8_t beat,
             default: {
                 if (current.quality == CHORD_DIM7) {
                     note = curr_root + 9;
-                } else if (current.quality == CHORD_MIN7) {
+                } else if (current.quality == CHORD_MAJ7) {
+                    note = curr_root + 11;
+                } else if (current.quality == CHORD_MIN7 || current.quality == CHORD_MIN7B5) {
                     note = curr_root + 10; // b7 on minor blues
                 } else if (variation > 55) {
                     note = curr_root + 9;  // Classic 6th in major blues box (1 - 3 - 5 - 6)
@@ -153,66 +179,95 @@ uint8_t bass_compute_note(ChordContext current, ChordContext next, uint8_t beat,
     return note;
 }
 
-Voicing voice_lead_select(Voicing prev_voicing, ScaleDegree degree, uint8_t root_semitone, uint8_t variation) {
+static KeysVoicingMode resolve_voicing_mode(KeysVoicingMode mode, GrooveStyle groove, FormMode form) {
+    if (mode != VOICING_AUTO) return mode;
+    if (form == FORM_JAZZ_BLUES || form == FORM_MINOR_JAZZ || form == FORM_STORMY_MONDAY ||
+        groove == GROOVE_JAZZ_SHUFFLE || groove == GROOVE_BOSSA_BLUES) {
+        return VOICING_ROOTLESS;
+    }
+    if (groove == GROOVE_BOOM_BAP || groove == GROOVE_SLOW_NEO_FUNK ||
+        groove == GROOVE_LATIN_ROCK || form == FORM_DORIAN_VAMP) {
+        return VOICING_JAZZ_9;
+    }
+    if (groove == GROOVE_POCKET_FUNK || groove == GROOVE_BLUES_FUNK ||
+        groove == GROOVE_HALFTIME_HEAVY || form == FORM_ANDALUSIAN) {
+        return VOICING_HENDRIX;
+    }
+    return VOICING_CLASSIC;
+}
+
+static uint8_t wrap_keys_pitch(uint8_t pc, uint8_t lo, uint8_t hi) {
+    uint8_t n = (uint8_t)(60u + (pc % 12u));
+    while (n < lo) n += 12;
+    while (n > hi) n -= 12;
+    return n;
+}
+
+Voicing voice_lead_select_ex(Voicing prev_voicing, ScaleDegree degree, uint8_t root_semitone, uint8_t variation,
+                             KeysVoicingMode voicing_mode, GrooveStyle groove, FormMode form) {
     Voicing candidates[4];
     ScaleDegreeInfo info = harmony_get_degree_info(degree);
+    KeysVoicingMode vm = resolve_voicing_mode(voicing_mode, groove, form);
     uint8_t root = (root_semitone + info.semitone_offset) % 12;
-    uint8_t third = (info.quality == CHORD_MIN7 || info.quality == CHORD_DIM7) ? 3 : 4;
-    uint8_t fifth = (info.quality == CHORD_DIM7) ? 6 : 7;
-    uint8_t seventh = (info.quality == CHORD_DIM7) ? 9 : 10;
-    uint8_t ninth = 14;
+    uint8_t third = (info.quality == CHORD_MIN7 || info.quality == CHORD_DIM7 || info.quality == CHORD_MIN7B5) ? 3 : 4;
+    uint8_t fifth = (info.quality == CHORD_DIM7 || info.quality == CHORD_MIN7B5) ? 6 : 7;
+    uint8_t seventh = (info.quality == CHORD_DIM7) ? 9 : (info.quality == CHORD_MAJ7) ? 11 : 10;
+    uint8_t ninth = (info.quality == CHORD_DOM7ALT) ? 15 : 14; // #9 on altered dom7, natural 9 otherwise
+    uint8_t thirteenth = (info.quality == CHORD_DOM7ALT) ? 8 : (info.quality == CHORD_MIN7 || info.quality == CHORD_MIN7B5) ? 5 : 9; // b13 on alt, 11th on minor, 13th on dom/maj
 
     // Pitch anchor: MUST add to 60 (C4, multiple of 12!) so pitch classes are never transposed, then wrap to F4..Ab5 (65..80)
-    uint8_t r_note = 60 + (root % 12);
-    while (r_note < 65) r_note += 12; // F4..E5 (65..76)
-    while (r_note > 76) r_note -= 12;
+    uint8_t r_note  = wrap_keys_pitch(root, 65, 76);
+    uint8_t t_note  = wrap_keys_pitch((uint8_t)(root + third), 65, 76);
+    uint8_t s_note  = wrap_keys_pitch((uint8_t)(root + seventh), 65, 76);
+    uint8_t f_note  = wrap_keys_pitch((uint8_t)(root + fifth), 65, 76);
+    uint8_t n_note  = wrap_keys_pitch((uint8_t)(root + ninth), 67, 78);
+    uint8_t c_note  = wrap_keys_pitch((uint8_t)(root + thirteenth), 67, 78);
+    uint8_t s9_note = wrap_keys_pitch((uint8_t)(root + 15u), 67, 78); // Hendrix #9
 
-    uint8_t t_note = 60 + ((root + third) % 12);
-    while (t_note < 65) t_note += 12; // F4..E5 (65..76)
-    while (t_note > 76) t_note -= 12;
+    uint8_t top_ext = r_note;
+    uint8_t mid_ext = f_note;
+    if (vm == VOICING_JAZZ_9) {
+        top_ext = n_note;
+    } else if (vm == VOICING_ROOTLESS) {
+        top_ext = n_note;
+        mid_ext = c_note; // Rootless 3-7-9-13 (or 3-7-9-11 on minor)
+    } else if (vm == VOICING_HENDRIX) {
+        top_ext = (info.quality == CHORD_DOM7 || info.quality == CHORD_DOM7ALT) ? s9_note : n_note;
+    } else {
+        // VOICING_CLASSIC: Root by default (pure R-3-5-b7), 9th only at high variation (> 75) or on altered dom7
+        top_ext = (variation > 75 || info.quality == CHORD_DOM7ALT) ? n_note : r_note;
+    }
 
-    uint8_t s_note = 60 + ((root + seventh) % 12);
-    while (s_note < 65) s_note += 12; // F4..E5 (65..76)
-    while (s_note > 76) s_note -= 12;
+    uint8_t vcount = (variation <= 30) ? 2 : (variation <= 60) ? 3 : 4;
+    if (vm == VOICING_ROOTLESS && vcount < 3) vcount = 3;
 
-    uint8_t f_note = 60 + ((root + fifth) % 12);
-    while (f_note < 65) f_note += 12; // F4..E5 (65..76)
-    while (f_note > 76) f_note -= 12;
-
-    uint8_t n_note = 60 + ((root + ninth) % 12);
-    while (n_note < 67) n_note += 12; // G4..F#5 (67..78)
-    while (n_note > 78) n_note -= 12;
-
-    // 4th voice: Root by default (pure R-3-5-b7 dominant/minor 7th chord), 9th only at high variation (> 75)
-    uint8_t top_ext = (variation > 75) ? n_note : r_note;
-
-    // Candidate 0: Core 7th/9th Voicing (3rd + 7th + 5th + Root/9th)
+    // Candidate 0: Core 7th/9th Voicing (3rd + 7th + 5th/13th + Root/9th)
     candidates[0].notes[0] = t_note;
     candidates[0].notes[1] = s_note;
-    candidates[0].notes[2] = f_note;
+    candidates[0].notes[2] = mid_ext;
     candidates[0].notes[3] = top_ext;
-    candidates[0].count = (variation <= 30) ? 2 : (variation <= 60) ? 3 : 4;
+    candidates[0].count = vcount;
 
-    // Candidate 1: Root-Anchored 7th Voicing (Root + 3rd + 7th + 5th)
-    candidates[1].notes[0] = r_note;
-    candidates[1].notes[1] = t_note;
+    // Candidate 1: Root-Anchored (or Rootless A) Voicing
+    candidates[1].notes[0] = (vm == VOICING_ROOTLESS) ? t_note : r_note;
+    candidates[1].notes[1] = (vm == VOICING_ROOTLESS) ? mid_ext : t_note;
     candidates[1].notes[2] = s_note;
-    candidates[1].notes[3] = f_note;
-    candidates[1].count = (variation <= 30) ? 2 : (variation <= 60) ? 3 : 4;
+    candidates[1].notes[3] = (vm == VOICING_ROOTLESS) ? top_ext : mid_ext;
+    candidates[1].count = vcount;
 
-    // Candidate 2: B Inversion (7th on bottom + 3rd + 5th + Root/9th)
+    // Candidate 2: B Inversion (7th on bottom + 3rd + 5th/13th + Root/9th)
     candidates[2].notes[0] = (uint8_t)(s_note > 71 ? s_note - 12 : s_note);
     candidates[2].notes[1] = t_note;
-    candidates[2].notes[2] = f_note;
+    candidates[2].notes[2] = mid_ext;
     candidates[2].notes[3] = top_ext;
-    candidates[2].count = (variation <= 30) ? 2 : (variation <= 60) ? 3 : 4;
+    candidates[2].count = vcount;
 
-    // Candidate 3: Open Organ Voicing (3rd + 5th + 7th + Root/9th)
+    // Candidate 3: Open Organ / Spread Voicing
     candidates[3].notes[0] = t_note;
-    candidates[3].notes[1] = f_note;
+    candidates[3].notes[1] = mid_ext;
     candidates[3].notes[2] = s_note;
     candidates[3].notes[3] = top_ext;
-    candidates[3].count = (variation <= 30) ? 2 : (variation <= 60) ? 3 : 4;
+    candidates[3].count = vcount;
 
     // Sort notes ascending within each candidate to guarantee clean register ordering
     for (int i = 0; i < 4; i++) {
@@ -245,6 +300,10 @@ Voicing voice_lead_select(Voicing prev_voicing, ScaleDegree degree, uint8_t root
         }
     }
     return candidates[best_idx];
+}
+
+Voicing voice_lead_select(Voicing prev_voicing, ScaleDegree degree, uint8_t root_semitone, uint8_t variation) {
+    return voice_lead_select_ex(prev_voicing, degree, root_semitone, variation, VOICING_CLASSIC, GROOVE_TEXAS_SHUFFLE, FORM_12BAR);
 }
 
 // 10 Independent Bass Line Patterns (16 steps per bar)
@@ -300,7 +359,25 @@ static const uint8_t KEYS_STYLE_MASKS[NUM_KEYS_STYLES][2][16] = {
       {0,0,96,0,  104,0,0,0, 0,0,96,0,  0,0,92,0} },
     { // 11: COUNTRY CHOP: crisp backbeat chop on Beats 2 & 4 (+ 3& bounce on Bar B)
       {0,0,0,0,   104,0,0,0, 0,0,0,0,   100,0,0,0},
-      {0,0,0,0,   104,0,0,0, 0,0,88,0,  104,0,0,0} }
+      {0,0,0,0,   104,0,0,0, 0,0,88,0,  104,0,0,0} },
+    { // 12: LATIN MONTUNO: Santana / Afro-Cuban 2-bar clave syncopation
+      {106,0,0,0, 0,0,98,0,  0,0,94,0,  0,0,102,0},
+      {0,0,96,0,  0,0,104,0, 0,0,94,0,  0,0,0,0} },
+    { // 13: B3 SWELL: sustained beat 1 + rhythmic beat-3& / 4 organ stabs
+      {100,0,0,0, 0,0,0,0,   0,0,92,0,  104,0,0,0},
+      {100,0,0,0, 0,0,88,0,  0,0,0,0,   0,0,96,0} },
+    { // 14: NEO-SOUL ARP: lush broken pocket chords with beat-2& & 4& pushes
+      {96,0,0,0,  0,0,88,0,  0,0,0,0,   0,0,84,0},
+      {0,0,92,0,  0,0,0,0,   90,0,0,0,  0,0,94,0} },
+    { // 15: JAZZ SHELL: Red Garland anticipated & of 2 and & of 4 comping
+      {0,0,0,0,   0,0,96,0,  0,0,0,0,   0,0,92,0},
+      {0,0,0,0,   94,0,0,0,  0,0,0,0,   0,0,96,0} },
+    { // 16: REGGAE SKANK: crisp offbeat chops on beats 2 & 4 (with double-skank on Bar B)
+      {0,0,0,0,   108,0,0,0, 0,0,0,0,   104,0,0,0},
+      {0,0,0,0,   108,0,78,0, 0,0,0,0,  106,0,78,0} },
+    { // 17: BARRELHOUSE: rolling Professor Longhair / Otis Spann comping
+      {106,0,84,0, 102,0,0,0, 98,0,86,0, 104,0,88,0},
+      {106,0,84,0, 102,0,86,0, 98,0,0,0, 108,0,90,0} }
 };
 
 #include "blues_patterns.c"
@@ -375,7 +452,31 @@ void arranger_apply_groove_defaults(HarmonyState *hs, PresetConfig *preset, Groo
             break;
         case GROOVE_SLOW_NEO_FUNK:
             preset->bass_style = BASS_RIFF_FUNK;
-            preset->keys_style = KEYS_STYLE_PAD;
+            preset->keys_style = KEYS_STYLE_NEOSOUL_ARP;
+            break;
+        case GROOVE_LATIN_ROCK:
+            preset->bass_style = BASS_RIFF_LATIN_TUMBAO;
+            preset->keys_style = KEYS_STYLE_LATIN_MONTUNO;
+            break;
+        case GROOVE_BOSSA_BLUES:
+            preset->bass_style = BASS_RIFF_BOSSA_2FEEL;
+            preset->keys_style = KEYS_STYLE_JAZZ_SHELL;
+            break;
+        case GROOVE_BOOM_BAP:
+            preset->bass_style = BASS_RIFF_SLAP_OCTAVE;
+            preset->keys_style = KEYS_STYLE_NEOSOUL_ARP;
+            break;
+        case GROOVE_REGGAE_DROP:
+            preset->bass_style = BASS_RIFF_REGGAE_DROP;
+            preset->keys_style = KEYS_STYLE_REGGAE_SKANK;
+            break;
+        case GROOVE_HALFTIME_HEAVY:
+            preset->bass_style = BASS_RIFF_MODAL_PEDAL;
+            preset->keys_style = KEYS_STYLE_B3_SWELL;
+            break;
+        case GROOVE_AFROBEAT:
+            preset->bass_style = BASS_RIFF_SLAP_OCTAVE;
+            preset->keys_style = KEYS_STYLE_LATIN_MONTUNO;
             break;
         case GROOVE_BOOGIE_WOOGIE:
         default:
@@ -997,7 +1098,10 @@ void arranger_generate_frame(HarmonyState *hs, const PresetConfig *preset, Perfo
             if (hs->manual_stab_pending) base_cv = 120;
             int cv = base_cv + j_vel + ((k_full > 75) ? 10 : (k_full < 35) ? -18 : 0);
             frame->comp_vel = (uint8_t)((cv < 1) ? 1 : (cv > 127) ? 127 : cv);
-            frame->comp_voicing = voice_lead_select(*last_voicing, active_degree, hs->root_semitone, k_var);
+            frame->comp_voicing = voice_lead_select_ex(*last_voicing, active_degree, hs->root_semitone, k_var,
+                                                       (KeysVoicingMode)(hs->keys_voicing % NUM_VOICING_MODES),
+                                                       (GrooveStyle)(preset->groove_style % NUM_GROOVES),
+                                                       hs->form_mode);
             *last_voicing = frame->comp_voicing;
             hs->manual_stab_pending = 0;
         }

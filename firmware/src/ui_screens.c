@@ -8,6 +8,8 @@ static const char *GROOVE_NAMES[NUM_DRUM_PATTERNS] = {
     "12/8 SLOW", "TX SHUFFLE", "CHI SWING", "ROCK BLUES", "2ND LINE", "MEMPHIS SOUL", "RHUMBA BLUES", "BOOGIE WOOGIE",
     "PURDIE SHUF", "TRAIN BEAT", "BO DIDDLEY", "JAZZ SHUFFLE", "GOSPEL SWING", "DELTA STOMP",
     "POCKET FUNK", "NOLA FUNK", "BLUES FUNK", "SLOW NEOFUNK", "COUNTRY TWANG", "SWAMP ROCK",
+    /* 2.4 grooves */
+    "LATIN ROCK", "BOSSA BLUES", "BOOM-BAP", "REGGAE DROP", "HALFTIME HVY", "AFROBEAT",
     /* the classic (pre-2.3) beats */
     "CL 12/8", "CL SHUFFLE", "CL STRAIGHT 8", "CL STRAIGHT 16", "CL FUNK 16", "CL FUNK SHUF", "CL TRAIN",
     "CL RHUMBA", "CL STOMP", "CL JAZZ RIDE"
@@ -44,15 +46,29 @@ static const char *BASS_STYLE_NAMES[NUM_BASS_STYLES] = {
     "FUNK 16TH", "COUNTRY 2",
     /* the 2.3 riff lines; the twelve above are the classic ones */
     "TX SHUFFLE", "CHICAGO WALK", "LUMP", "SLOW BLUES", "MEMPHIS", "RHUMBA", "BOOGIE", "ROCK 8THS", "FUNK",
-    "NOLA", "COUNTRY", "SWAMP", "JAZZ WALK"
+    "NOLA", "COUNTRY", "SWAMP", "JAZZ WALK",
+    /* 2.4 riff lines */
+    "LATIN TUMBAO", "REGGAE DROP", "BOSSA 2-FEEL", "SLAP OCTAVE", "MODAL PEDAL"
 };
 static const char *KEYS_STYLE_NAMES[NUM_KEYS_STYLES] = {
     "CHARLESTON", "BACKBEAT 2&4", "CALL & RESP", "SPARSE PAD", "CHOP 4/4",
     "STRIDE", "BOOGIE 8TH", "GOSPEL SWELL", "MONTUNO", "12/8 ARP",
-    "FUNK CLAV", "COUNTRY CHP"
+    "FUNK CLAV", "COUNTRY CHP",
+    /* 2.4 keys styles */
+    "LATIN MNTNO", "B3 SWELL", "NEOSOUL ARP", "JAZZ SHELL", "REGGAE SKNK", "BARRELHOUSE"
 };
 static const char *FORM_NAMES[NUM_FORM_MODES] = {
-    "12-BAR MAJ", "QUICK CHG", "1-4-5 OPEN", "8-BAR BLUES", "MINOR BLUES", "I-bVII-IV"
+    "12-BAR MAJ", "QUICK CHG", "1-4-5 OPEN", "8-BAR BLUES", "MINOR BLUES", "I-bVII-IV",
+    "MIN JAZZ", "MIN QK-IV", "DORIAN VAMP", "ANDALUSIAN", "JAZZ BLUES", "STORMY MON", "16B FUNK"
+};
+static const char *VOICING_NAMES[NUM_VOICING_MODES] = {
+    "AUTO", "CLASSIC", "JAZZ 9", "ROOTLESS", "HENDRIX"
+};
+static const char *TURNAROUND_NAMES[NUM_TURNAROUND_MODES] = {
+    "AUTO", "CLASSIC", "WALKDOWN", "DIM CLIMB", "JAZZ II-V"
+};
+static const char *SCALE_SHORT_NAMES[NUM_LEAD_SCALE_MODES] = {
+    "BLU", "CMB", "DOR", "MIX", "HRM", "BYZ", "HNG", "PHR", "SMT"
 };
 static const char *INTRO_SHORT_NAMES[NUM_INTRO_MODES] = {
     "OFF", "AUTO", "1B V7", "2B TURN", "2B FUNK", "4B BAND", "1B CLICK", "1B DRN"
@@ -146,6 +162,9 @@ static void format_chord_str(char *buf, uint8_t root_key, ScaleDegree deg) {
     const char *q_str = "7";
     if (info.quality == CHORD_MIN7) q_str = "m7";
     else if (info.quality == CHORD_DIM7) q_str = "dim7";
+    else if (info.quality == CHORD_MIN7B5) q_str = "m7b5";
+    else if (info.quality == CHORD_DOM7ALT) q_str = "7alt";
+    else if (info.quality == CHORD_MAJ7) q_str = "maj7";
 
     int ci = 0;
     while (*rn && ci < 6) buf[ci++] = *rn++;
@@ -161,11 +180,15 @@ static void draw_rect_border(int x, int y, int w, int h, int t, uint16_t col) {
 }
 
 static void render_single_bar_box(const HarmonyState *hs, uint8_t b, uint8_t is_current) {
-    uint8_t total_bars = (hs->form_mode == FORM_8BAR || hs->form_mode == FORM_I_bVII_IV) ? 8 : 12;
+    uint8_t total_bars = harmony_form_bars(hs->form_mode);
     if (b >= total_bars) return;
+    uint8_t page_base = (total_bars == 16 && hs->current_bar >= 8) ? 8 : 0;
+    uint8_t vis_bars = (total_bars == 16) ? 8 : total_bars;
+    if (b < page_base || b >= (uint8_t)(page_base + vis_bars)) return;
 
-    uint8_t col = b % 4;
-    uint8_t row = b / 4;
+    uint8_t rel = (uint8_t)(b - page_base);
+    uint8_t col = rel % 4;
+    uint8_t row = rel / 4;
     int bx = 4 + col * 59;
     int by = 46 + row * 24;
 
@@ -431,40 +454,12 @@ static void render_header(const HarmonyState *hs, const PresetConfig *preset, ui
     int slen = 0;
     subheader[slen++] = 'K'; subheader[slen++] = 'E'; subheader[slen++] = 'Y'; subheader[slen++] = ':';
     while (*kname && slen < 8) subheader[slen++] = *kname++;
-    if (hs->form_mode == FORM_MINOR_BLUES) {
-        subheader[slen++] = 'm';
-        subheader[slen++] = ' ';
-        subheader[slen++] = '(';
-        subheader[slen++] = 'M';
-        subheader[slen++] = 'I';
-        subheader[slen++] = 'N';
-        subheader[slen++] = ')';
-    } else if (hs->form_mode == FORM_8BAR) {
-        subheader[slen++] = ' ';
-        subheader[slen++] = '(';
-        subheader[slen++] = '8';
-        subheader[slen++] = 'B';
-        subheader[slen++] = ')';
-    } else if (hs->form_mode == FORM_I_bVII_IV) {
-        subheader[slen++] = ' ';
-        subheader[slen++] = '(';
-        subheader[slen++] = 'b';
-        subheader[slen++] = '7';
-        subheader[slen++] = ')';
-    } else if (hs->form_mode == FORM_QUICK_CHANGE) {
-        subheader[slen++] = ' ';
-        subheader[slen++] = '(';
-        subheader[slen++] = 'Q';
-        subheader[slen++] = 'C';
-        subheader[slen++] = ')';
-    } else {
-        subheader[slen++] = ' ';
-        subheader[slen++] = '(';
-        subheader[slen++] = 'M';
-        subheader[slen++] = 'A';
-        subheader[slen++] = 'J';
-        subheader[slen++] = ')';
-    }
+    static const char *FORM_BADGE[NUM_FORM_MODES] = {
+        " (MAJ)", " (QC)", " (145)", " (8B)", "m (MIN)", " (b7)",
+        "m (JAZ)", "m (Q4)", "m (DOR)", "m (AND)", " (JAZ)", " (STM)", " (16B)"
+    };
+    const char *fb = FORM_BADGE[(uint8_t)hs->form_mode % NUM_FORM_MODES];
+    while (*fb && slen < 18) subheader[slen++] = *fb++;
     subheader[slen++] = ' ';
     subheader[slen++] = 'B'; subheader[slen++] = 'P'; subheader[slen++] = 'M'; subheader[slen++] = ':';
     uint8_t bpm = preset->bpm;
@@ -478,7 +473,7 @@ static void render_header(const HarmonyState *hs, const PresetConfig *preset, ui
     subheader[slen++] = '/';
     subheader[slen++] = '5';
     subheader[slen] = '\0';
-    uint16_t sub_col = (hs->form_mode == FORM_MINOR_BLUES) ? RGB(140, 210, 255) : RGB(180, 180, 180);
+    uint16_t sub_col = harmony_is_minor_form(hs->form_mode) ? RGB(140, 210, 255) : RGB(180, 180, 180);
     hal_draw_text_box(0, 24, 240, 0, subheader, sub_col, 1);
 }
 
@@ -526,8 +521,9 @@ static void render_status_and_footer(const HarmonyState *hs, const PresetConfig 
             status_col = RGB(255, 200, 60);
         } else if (hs->is_vamp_mode) {
             char c1[12], c4[12];
-            ScaleDegree d1 = (hs->form_mode == FORM_MINOR_BLUES) ? DEG_i7 : DEG_I7;
-            ScaleDegree d4 = (hs->form_mode == FORM_MINOR_BLUES) ? DEG_iv7 : DEG_IV7;
+            uint8_t is_min = harmony_is_minor_form(hs->form_mode);
+            ScaleDegree d1 = is_min ? DEG_i7 : DEG_I7;
+            ScaleDegree d4 = (hs->form_mode == FORM_DORIAN_VAMP) ? DEG_IV7 : (is_min ? DEG_iv7 : DEG_IV7);
             format_chord_str(c1, hs->root_semitone, d1);
             format_chord_str(c4, hs->root_semitone, d4);
             int p = 0;
@@ -544,7 +540,7 @@ static void render_status_and_footer(const HarmonyState *hs, const PresetConfig 
             status_str = "KEY MOD QUEUED";
             status_col = RGB(255, 220, 80);
         } else {
-            status_str = (hs->form_mode == FORM_MINOR_BLUES) ? "PLAYING (MINOR BLUES)" : "PLAYING";
+            status_str = harmony_is_minor_form(hs->form_mode) ? "PLAYING (MINOR)" : "PLAYING";
             status_col = RGB(80, 240, 80);
         }
     } else {
@@ -647,22 +643,26 @@ static void render_drums_view(const HarmonyState *hs, const PresetConfig *preset
 
 static void render_bass_view(const HarmonyState *hs, const PresetConfig *preset, uint8_t full) {
     uint8_t bs = hs->bass_style % NUM_BASS_STYLES, bi = preset->bass_instrument % NUM_BASS_INSTRUMENTS;
-    if (full) page_frame("BASS", "K1:LINE K2:SND K3:FUL K4:VAR", "[GLO] K1: VOLUME", "HOME: KEYS PAGE");
+    uint8_t tm = hs->turnaround_mode % NUM_TURNAROUND_MODES;
+    if (full) page_frame("BASS", "K1:LINE K2:SND K3:FUL K4:VAR", "[GLO] K1:VOL K2:TURNAROUND", "HOME: KEYS PAGE");
     page_name(0, "LINE", BASS_STYLE_NAMES[bs], bs, RGB(80, 180, 255), full);
     page_name(1, "SOUND", BASS_NAMES[bi], bi, RGB(140, 210, 255), full);
     page_meter(2, "FULLNESS",  hs->bass_fullness,  100, RGB(80, 160, 255),  full);
     page_meter(3, "VARIATION", hs->bass_variation, 100, RGB(140, 200, 255), full);
     page_meter(4, "[G]VOLUME", preset->bass_vol,   127, RGB(80, 160, 255),  full);
+    page_name(5, "[G] TURN", TURNAROUND_NAMES[tm], tm, RGB(120, 220, 255), full);
 }
 
 static void render_keys_view(const HarmonyState *hs, const PresetConfig *preset, uint8_t full) {
     uint8_t ks = hs->keys_style % NUM_KEYS_STYLES, ki = preset->ep_tone_algo % NUM_KEYS_INSTRUMENTS;
-    if (full) page_frame("KEYS", "K1:RHY K2:TONE K3:FUL K4:VAR", "[GLO] K1: VOLUME", "HOME: LEAD PAGE");
+    uint8_t vm = hs->keys_voicing % NUM_VOICING_MODES;
+    if (full) page_frame("KEYS", "K1:RHY K2:TONE K3:FUL K4:VAR", "[GLO] K1:VOL K2:VOICING", "HOME: LEAD PAGE");
     page_name(0, "RHYTHM", KEYS_STYLE_NAMES[ks], ks, RGB(255, 190, 60), full);
     page_name(1, "TONE", ALGO_NAMES[ki], ki, RGB(255, 220, 100), full);
     page_meter(2, "FULLNESS",  hs->keys_fullness,  100, RGB(255, 180, 40),  full);
     page_meter(3, "VARIATION", hs->keys_variation, 100, RGB(255, 220, 100), full);
     page_meter(4, "[G]VOLUME", preset->keys_vol,   127, RGB(255, 180, 40),  full);
+    page_name(5, "[G] VOIC", VOICING_NAMES[vm], vm, RGB(255, 210, 120), full);
 }
 
 static void render_lead_view(const HarmonyState *hs, const PresetConfig *preset, uint8_t full) {
@@ -671,28 +671,34 @@ static void render_lead_view(const HarmonyState *hs, const PresetConfig *preset,
     uint8_t ez = hs->easy_lead ? 1 : 0;
     uint8_t f1 = preset->lead_fx1 % NUM_LEAD_FX, f2 = preset->lead_fx2 % NUM_LEAD_FX;
     uint8_t sl = (preset->lead_slide > 100) ? 100 : preset->lead_slide;
-    static uint16_t last_title = 0xFFFF;
+    static uint32_t last_title = 0xFFFFFFFFu;
     if (full) {
-        page_frame("LEAD", "K1:VOICE K2:STY K3:SLD K4:VOL", "[GLO]: FX1/AMT/FX2/AMT", "SEL: K1 KEY K2 EASY K3 TRANSP");
-        last_title = 0xFFFF;
+        page_frame("LEAD", "K1:VOICE K2:STY K3:SLD K4:VOL", "[GLO]: FX1/AMT/FX2/AMT", "SEL: K1 KEY K2 EZ K3 TR K4 SC");
+        last_title = 0xFFFFFFFFu;
     }
     {
-        /* the title shows the Play-in key and the transpose when they are set: "LEAD  IN E  +2" */
+        /* title shows active scale (when non-default), Play-in key, and transpose: "LEAD  BYZ  IN E +2" */
         uint8_t home = (hs->lead_home <= 12) ? hs->lead_home : 0;
+        uint8_t sc = hs->lead_scale % NUM_LEAD_SCALE_MODES;
         int tr = hs->lead_transpose;
-        uint16_t key = (uint16_t)((home << 8) | (uint8_t)(tr + 12));
+        uint32_t key = ((uint32_t)sc << 16) | ((uint32_t)home << 8) | (uint8_t)(tr + 12);
         if (key != last_title) {
             static const char *PN[12] = { "C", "C#", "D", "EB", "E", "F", "F#", "G", "AB", "A", "BB", "B" };
-            char t[24] = "LEAD";
+            char t[28] = "LEAD";
             int n = 4;
+            if (sc != SCALE_BLUES) {
+                const char *s = SCALE_SHORT_NAMES[sc];
+                t[n++] = ' '; t[n++] = ' ';
+                while (*s && n < 24) t[n++] = *s++;
+            }
             if (home) {
                 const char *q = PN[home - 1];
-                t[n++] = ' '; t[n++] = ' '; t[n++] = 'I'; t[n++] = 'N'; t[n++] = ' ';
-                while (*q) t[n++] = *q++;
+                t[n++] = ' '; t[n++] = 'I'; t[n++] = 'N'; t[n++] = ' ';
+                while (*q && n < 24) t[n++] = *q++;
             }
             if (tr) {
                 int a = (tr < 0) ? -tr : tr;
-                t[n++] = ' '; t[n++] = ' '; t[n++] = (tr < 0) ? '-' : '+';
+                t[n++] = ' '; t[n++] = (tr < 0) ? '-' : '+';
                 if (a >= 10) t[n++] = (char)('0' + a / 10);
                 t[n++] = (char)('0' + a % 10);
             }
@@ -753,17 +759,21 @@ void ui_render(const HarmonyState *hs_live, const PresetConfig *preset, uint8_t 
             render_header(hs, preset, preset_idx);
         }
 
-        if (full_grid_needed) {
+        uint8_t total_bars = harmony_form_bars(hs->form_mode);
+        uint8_t page_flipped = (total_bars == 16 && g_last_bar < 16 && ((g_last_bar / 8) != (hs->current_bar / 8)));
+        if (full_grid_needed || page_flipped) {
             if (form_changed || screen_switched) {
                 hal_fill_rect(0, 44, 240, 76, C_BLACK);
             }
-            uint8_t total_bars = (hs->form_mode == FORM_8BAR || hs->form_mode == FORM_I_bVII_IV) ? 8 : 12;
-            for (uint8_t b = 0; b < total_bars; b++) {
+            uint8_t base = (total_bars == 16 && hs->current_bar >= 8) ? 8 : 0;
+            uint8_t count = (total_bars == 16) ? 8 : total_bars;
+            for (uint8_t i = 0; i < count; i++) {
+                uint8_t b = (uint8_t)(base + i);
                 render_single_bar_box(hs, b, (b == hs->current_bar));
             }
         } else if (hs->current_bar != g_last_bar) {
             // Differential update: ONLY redraw previous and new active bar boxes!
-            if (g_last_bar < 12) {
+            if (g_last_bar < total_bars) {
                 render_single_bar_box(hs, g_last_bar, 0);
             }
             render_single_bar_box(hs, hs->current_bar, 1);
@@ -837,5 +847,5 @@ void ui_render(const HarmonyState *hs_live, const PresetConfig *preset, uint8_t 
 void ui_render_splash(void) {
     hal_blit_sprite_2x(0, 0, SPLASH_ART_W, SPLASH_ART_H, SPLASH_ART_PAL, SPLASH_ART_DATA);
     hal_fill_rect(0, 220, 240, 20, RGB(12, 12, 18));
-    hal_draw_text_box(0, 222, 240, 0, "BRIAN PROVOST  *  V2.3.2", RGB(240, 195, 90), 1);
+    hal_draw_text_box(0, 222, 240, 0, "BRIAN PROVOST  *  V2.4.0", RGB(240, 195, 90), 1);
 }

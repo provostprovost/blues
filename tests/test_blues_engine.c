@@ -78,8 +78,8 @@ void test_stage1_harmony(void) {
         for (uint8_t b = 0; b < max_b; b++) {
             hs.current_bar = b;
             BarSlot s = harmony_get_current_bar_slot(&hs);
-            assert(s.primary <= DEG_SHARP_IV_DIM7);
-            assert(s.secondary <= DEG_SHARP_IV_DIM7);
+            assert((int)s.primary < NUM_SCALE_DEGREES);
+            assert((int)s.secondary < NUM_SCALE_DEGREES);
         }
     }
 
@@ -965,6 +965,118 @@ void test_stage7_escalation_heat(void) {
     printf("[Stage 7] 5-Level Jam Escalation & Stage Visuals passed!\n");
 }
 
+void test_stage8_v24_musical_styles(void) {
+    printf("[Stage 8] Testing v2.4 Forms, Scales, Grooves, Voicings & Turnarounds...\n");
+    HarmonyState hs;
+    PresetConfig p;
+    memset(&p, 0, sizeof(p));
+    p.bpm = 112;
+    p.bass_vol = 96;
+    p.keys_vol = 88;
+    p.drums_vol = 96;
+    p.lead_vol = 116;
+
+    // 1. Verify all 13 forms have valid bar counts and wrap cleanly to chorus 1
+    for (uint8_t fm = 0; fm < NUM_FORM_MODES; fm++) {
+        harmony_init(&hs);
+        hs.form_mode = (FormMode)fm;
+        uint8_t bars = harmony_form_bars((FormMode)fm);
+        assert(bars == 8 || bars == 12 || bars == 16);
+        for (uint8_t b = 0; b < bars; b++) {
+            assert(hs.current_bar == b);
+            BarSlot sl = harmony_get_current_bar_slot(&hs);
+            assert((int)sl.primary >= 0 && (int)sl.primary < NUM_SCALE_DEGREES);
+            seq_advance_bar(&hs);
+        }
+        assert(hs.current_bar == 0 && hs.chorus_count == 1);
+    }
+
+    // 2. Verify specific minor/jazz/16-bar forms
+    harmony_init(&hs);
+    hs.form_mode = FORM_MINOR_JAZZ;
+    assert(harmony_is_minor_form(FORM_MINOR_JAZZ) == 1);
+    hs.current_bar = 1;
+    assert(harmony_get_current_bar_slot(&hs).primary == DEG_ii_m7b5);
+    assert(harmony_get_current_bar_slot(&hs).secondary == DEG_V7alt);
+    hs.form_mode = FORM_ANDALUSIAN;
+    hs.current_bar = 2;
+    assert(harmony_get_current_bar_slot(&hs).primary == DEG_bVI7);
+    hs.current_bar = 3;
+    assert(harmony_get_current_bar_slot(&hs).primary == DEG_V7alt);
+    hs.form_mode = FORM_FUNK_16BAR;
+    assert(harmony_form_bars(FORM_FUNK_16BAR) == 16);
+
+    // 3. Verify Dynamic Turnarounds (TURN_WALKDOWN, TURN_DIM_CLIMB, TURN_JAZZ_II_V)
+    harmony_init(&hs);
+    hs.form_mode = FORM_MINOR_BLUES;
+    hs.current_bar = 11;
+    hs.turnaround_mode = TURN_JAZZ_II_V;
+    BarSlot jt = harmony_get_current_bar_slot(&hs);
+    assert(jt.has_split == 1 && jt.primary == DEG_ii_m7b5 && jt.secondary == DEG_V7alt);
+    hs.turnaround_mode = TURN_DIM_CLIMB;
+    hs.current_bar = 10;
+    BarSlot dt = harmony_get_current_bar_slot(&hs);
+    assert(dt.has_split == 1 && dt.secondary == DEG_SHARP_IV_DIM7);
+
+    // 4. Verify all 5 Voicing modes & extended chord qualities produce valid sorted notes
+    Voicing prev = { {0}, 0 };
+    for (uint8_t vm = 0; vm < NUM_VOICING_MODES; vm++) {
+        Voicing v = voice_lead_select_ex(prev, DEG_V7alt, 4, 80, (KeysVoicingMode)vm, GROOVE_LATIN_ROCK, FORM_MINOR_JAZZ);
+        assert(v.count >= 2 && v.count <= 4);
+        for (uint8_t i = 0; i < v.count; i++) assert(v.notes[i] >= 53 && v.notes[i] <= 84);
+        prev = v;
+    }
+
+    // 5. Verify all 6 new grooves, 5 new bass riffs, and 6 new keys styles emit hits cleanly
+    for (uint8_t g = GROOVE_LATIN_ROCK; g < NUM_GROOVES; g++) {
+        harmony_init(&hs);
+        hs.is_playing = 1;
+        hs.form_mode = FORM_DORIAN_VAMP;
+        arranger_apply_groove_defaults(&hs, &p, (GrooveStyle)g);
+        uint32_t d_hits = 0, b_hits = 0, k_hits = 0;
+        Voicing lv = { {0}, 0 };
+        for (uint8_t beat = 0; beat < 4; beat++) {
+            for (uint8_t sub = 0; sub < 24; sub++) {
+                hs.current_beat = beat;
+                hs.current_subdiv = sub;
+                PerformanceFrame f;
+                arranger_generate_frame(&hs, &p, &f, &lv);
+                if (f.drum_mask) d_hits++;
+                if (f.bass_trigger) b_hits++;
+                if (f.comp_trigger) k_hits++;
+            }
+        }
+        assert(d_hits > 0 && b_hits > 0 && k_hits > 0);
+    }
+
+    // 6. Verify all 9 Lead Scale modes (including Combo, Byzantine, Hungarian, Smart)
+    harmony_init(&hs);
+    hs.root_semitone = 0; // C
+    hs.is_playing = 1;
+    hs.form_mode = FORM_MINOR_BLUES;
+    hs.current_bar = 9; // V7
+    for (uint8_t sc = 0; sc < NUM_LEAD_SCALE_MODES; sc++) {
+        hs.lead_scale = sc;
+        uint8_t cr = 0;
+        const uint8_t *tbl = 0;
+        panel_get_scale_context(&hs, &cr, &tbl);
+        assert(tbl != 0 && tbl[0] == 1);
+        if (sc == SCALE_COMBO)     assert(tbl[2] == 1 && tbl[3] == 1 && tbl[4] == 1 && tbl[6] == 1 && tbl[9] == 1 && tbl[10] == 1);
+        if (sc == SCALE_BYZANTINE) assert(tbl[1] == 1 && tbl[4] == 1 && tbl[8] == 1 && tbl[11] == 1);
+        if (sc == SCALE_HUNGARIAN) assert(tbl[3] == 1 && tbl[6] == 1 && tbl[8] == 1 && tbl[11] == 1);
+        if (sc == SCALE_SMART)     assert(tbl[11] == 1); // Harmonic Minor on V7 in Minor Blues!
+    }
+
+    // 7. Render all 6 UI screens cleanly including 16-bar page 2
+    ui_init();
+    hs.form_mode = FORM_FUNK_16BAR;
+    hs.current_bar = 10;
+    for (uint8_t scr = 0; scr < NUM_UI_SCREENS; scr++) {
+        ui_render(&hs, &p, 0, scr, 1);
+    }
+    printf("[Stage 8] v2.4 Forms, Scales, Grooves, Voicings & Turnarounds passed!\n");
+}
+
 int main(void) {
     printf("[TB-1 Test Suite] Running Stage Tests...\n");
     test_stage1_harmony();
@@ -974,6 +1086,7 @@ int main(void) {
     test_stage5_integration();
     test_stage6_v2_features();
     test_stage7_escalation_heat();
+    test_stage8_v24_musical_styles();
     printf("[TB-1 Test Suite] All tests completed with 100%% assertions passing.\n");
     return 0;
 }

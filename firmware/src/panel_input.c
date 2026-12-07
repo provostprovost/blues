@@ -32,7 +32,7 @@ static uint8_t  g_gs_pending = 0;
 static uint32_t g_gs_changed_ms = 0;
 
 static GlobalSettings make_globals(const HarmonyState *hs, uint8_t slot, uint8_t tuning, uint8_t count_in) {
-    GlobalSettings gs = { SETTINGS_MAGIC, slot, tuning, count_in, hs->easy_lead, hs->lead_home, hs->lead_transpose };
+    GlobalSettings gs = { SETTINGS_MAGIC, slot, tuning, count_in, hs->easy_lead, hs->lead_home, hs->lead_transpose, hs->lead_scale };
     return gs;
 }
 
@@ -118,17 +118,48 @@ static void format_user_preset_name(char *dst, uint8_t slot_1based) {
 }
 
 static void compute_scale_context(const HarmonyState *hs, uint8_t *out_chord_root, const uint8_t **out_scale) {
-    static const uint8_t BLUES_SCALE[12] = { 1, 0, 0, 1, 0, 1, 1, 1, 0, 0, 1, 0 }; // 1, b3, 4, b5, 5, b7 across all forms
+    static const uint8_t SCALE_TBL[8][12] = {
+        { 1, 0, 0, 1, 0, 1, 1, 1, 0, 0, 1, 0 }, // 0 BLUES:     1 b3 4 b5 5 b7
+        { 1, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0 }, // 1 COMBO:     1 2 b3 3 4 b5 5 6 b7 (Maj+Min Blues)
+        { 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 1, 0 }, // 2 DORIAN:    1 2 b3 4 5 6 b7
+        { 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0 }, // 3 MIXO:      1 2 3 4 5 6 b7
+        { 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 0, 1 }, // 4 HARM MIN:  1 2 b3 4 5 b6 7
+        { 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1 }, // 5 BYZANTINE: 1 b2 3 4 5 b6 7 (Double Harmonic)
+        { 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1 }, // 6 HUNGARIAN: 1 2 b3 #4 5 b6 7 (Double Harm Min)
+        { 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1, 0 }  // 7 PHRYG DOM: 1 b2 3 4 5 b6 b7
+    };
+
     uint8_t chord_root = (uint8_t)(hs->root_semitone % 12);
+    ScaleDegree active_deg = harmony_is_minor_form(hs->form_mode) ? DEG_i7 : DEG_I7;
 
     if (hs->is_playing) {
         BarSlot slot = harmony_get_current_bar_slot(hs);
-        ScaleDegree deg = (hs->current_beat >= 2 && slot.has_split) ? slot.secondary : slot.primary;
-        ScaleDegreeInfo dinfo = harmony_get_degree_info(deg);
+        active_deg = (hs->current_beat >= 2 && slot.has_split) ? slot.secondary : slot.primary;
+        ScaleDegreeInfo dinfo = harmony_get_degree_info(active_deg);
         chord_root = (uint8_t)((hs->root_semitone + dinfo.semitone_offset) % 12);
     }
+
+    uint8_t sm = hs->lead_scale % NUM_LEAD_SCALE_MODES;
+    uint8_t idx = sm;
+    if (sm == SCALE_SMART) {
+        uint8_t is_min = harmony_is_minor_form(hs->form_mode);
+        if (is_min) {
+            if (active_deg == DEG_V7 || active_deg == DEG_V7alt) idx = SCALE_HARM_MIN;
+            else if (hs->form_mode == FORM_DORIAN_VAMP) idx = SCALE_DORIAN;
+            else idx = SCALE_BLUES;
+        } else {
+            if (active_deg == DEG_I7 || active_deg == DEG_Imaj7) idx = SCALE_COMBO;
+            else if (active_deg == DEG_IV7 || active_deg == DEG_V7) idx = SCALE_MIXO;
+            else idx = SCALE_BLUES;
+        }
+    }
+
     *out_chord_root = chord_root;
-    *out_scale = BLUES_SCALE;
+    *out_scale = SCALE_TBL[idx];
+}
+
+void panel_get_scale_context(const HarmonyState *hs, uint8_t *out_chord_root, const uint8_t **out_scale) {
+    compute_scale_context(hs, out_chord_root, out_scale);
 }
 
 static uint8_t resolve_easy_lead_note(const HarmonyState *hs, uint8_t note) {
@@ -172,6 +203,8 @@ static void save_to_preset_slot(HarmonyState *hs, PresetConfig *presets, uint8_t
     dst->count_in_enabled = hs->count_in_enabled;
     dst->easy_lead = hs->easy_lead;
     dst->heat_level = hs->heat_level;
+    dst->keys_voicing = hs->keys_voicing;
+    dst->turnaround_mode = hs->turnaround_mode;
     *active_preset_idx = slot % NUM_PRESET_SLOTS;
     format_user_preset_name(dst->name, (uint8_t)((*active_preset_idx) + 1));
     hal_blob_save(0, presets, sizeof(PresetConfig) * NUM_PRESET_SLOTS);
@@ -201,6 +234,8 @@ static void load_from_preset_slot(HarmonyState *hs, PresetConfig *presets, uint8
     hs->keys_style = np->keys_style;
     hs->drum_pattern = np->drum_pattern;
     hs->count_in_enabled = np->count_in_enabled;
+    hs->keys_voicing = np->keys_voicing % NUM_VOICING_MODES;
+    hs->turnaround_mode = np->turnaround_mode % NUM_TURNAROUND_MODES;
     dsp_set_lead_play_style(np->lead_play_style);
     save_globals(hs, slot, np->master_tuning, np->count_in_enabled);
     hs->ui_dirty = 1;
@@ -541,7 +576,7 @@ void panel_poll_inputs(HarmonyState *hs, PresetConfig *presets, uint8_t *active_
         "BASS: P-BASS", "BASS: UPRIGHT", "BASS: MUTED BOOGIE", "BASS: MOOG FUNK",
         "BASS: 60S JAZZ", "BASS: FLATWOUND", "BASS: AMPEG TUBE", "BASS: SUB OCTAVE",
         "BASS: LATELY FM", "BASS: SLAP POP", "BASS: HOFNER", "BASS: ACID 303",
-        "BASS: TUBA", "BASS: PICK ROCK"
+        "BASS: TUBA", "BASS: PICK ROCK", "BASS: REAL ELECTRIC", "BASS: REAL UPRIGHT"
     };
 
     // ENC_ALGORITHM: Backing Chord Sound (0..17)
@@ -646,6 +681,15 @@ void panel_poll_inputs(HarmonyState *hs, PresetConfig *presets, uint8_t *active_
             case 26: hs->bass_fullness = clamp_step_u8(hs->bass_fullness, delta * 5, 0, 100); p->bass_fullness = hs->bass_fullness; break;
             case 27: hs->bass_variation = clamp_step_u8(hs->bass_variation, delta * 5, 0, 100); p->bass_variation = hs->bass_variation; break;
             case 28: p->bass_vol = clamp_step_u8(p->bass_vol, delta * 4, 0, 127); break;
+            case 29: {
+                static const char *TURN_TOAST[NUM_TURNAROUND_MODES] = {
+                    "TURN: AUTO", "TURN: CLASSIC", "TURN: WALKDOWN", "TURN: DIM CLIMB", "TURN: JAZZ II-V"
+                };
+                hs->turnaround_mode = wrap_step_u8(hs->turnaround_mode, delta, NUM_TURNAROUND_MODES);
+                p->turnaround_mode = hs->turnaround_mode;
+                set_toast(hs, ms_now, TURN_TOAST[hs->turnaround_mode]);
+                break;
+            }
             /* ---- 4: keys ---- */
             case 32:
                 hs->keys_style = wrap_step_u8(hs->keys_style, delta, NUM_KEYS_STYLES);
@@ -661,6 +705,15 @@ void panel_poll_inputs(HarmonyState *hs, PresetConfig *presets, uint8_t *active_
                 p->variation = hs->variation;
                 break;
             case 36: p->keys_vol = clamp_step_u8(p->keys_vol, delta * 4, 0, 127); break;
+            case 37: {
+                static const char *VOIC_TOAST[NUM_VOICING_MODES] = {
+                    "VOICING: AUTO", "VOICING: CLASSIC", "VOICING: JAZZ 9", "VOICING: ROOTLESS", "VOICING: HENDRIX"
+                };
+                hs->keys_voicing = wrap_step_u8(hs->keys_voicing, delta, NUM_VOICING_MODES);
+                p->keys_voicing = hs->keys_voicing;
+                set_toast(hs, ms_now, VOIC_TOAST[hs->keys_voicing]);
+                break;
+            }
             /* ---- 5: lead ---- */
             case 40:
                 if (sel_held) {
@@ -703,7 +756,20 @@ void panel_poll_inputs(HarmonyState *hs, PresetConfig *presets, uint8_t *active_
                     p->lead_slide = clamp_step_u8(p->lead_slide, delta * 2, 0, 100);
                 }
                 break;
-            case 43: p->lead_vol = clamp_step_u8(p->lead_vol, delta * 4, 0, 127); break;
+            case 43:
+                if (sel_held) {
+                    static const char *SCALE_TOAST[NUM_LEAD_SCALE_MODES] = {
+                        "SCALE: BLUES", "SCALE: COMBO BLUES", "SCALE: DORIAN", "SCALE: MIXOLYDIAN",
+                        "SCALE: HARM MINOR", "SCALE: BYZANTINE", "SCALE: HUNGARIAN", "SCALE: PHRYG DOM",
+                        "SCALE: SMART"
+                    };
+                    hs->lead_scale = wrap_step_u8(hs->lead_scale, delta, NUM_LEAD_SCALE_MODES);
+                    set_toast(hs, ms_now, SCALE_TOAST[hs->lead_scale]);
+                    save_globals_later(hs, *active_preset_idx, p->master_tuning, p->count_in_enabled, ms_now);
+                } else {
+                    p->lead_vol = clamp_step_u8(p->lead_vol, delta * 4, 0, 127);
+                }
+                break;
             case 44: p->lead_fx1 = wrap_step_u8(p->lead_fx1, delta, NUM_LEAD_FX); break;
             case 45: p->lead_fx1_amt = clamp_step_u8(p->lead_fx1_amt, delta * 4, 0, 100); break;
             case 46: p->lead_fx2 = wrap_step_u8(p->lead_fx2, delta, NUM_LEAD_FX); break;
@@ -866,7 +932,7 @@ void panel_update_leds(const HarmonyState *hs, uint8_t active_preset_idx) {
     }
     if (hs->is_vamp_mode || hs->queued_cue == CUE_TO_VAMP) hal_set_btn_led(BTN_ENV, 1);
     if (hs->stop_time_counter > 0 || hs->queued_cue == CUE_STOP_TIME) hal_set_btn_led(BTN_SEQ, 1);
-    if (hs->form_mode != FORM_MINOR_BLUES) hal_set_btn_led(BTN_LFO, 1);
+    if (!harmony_is_minor_form(hs->form_mode)) hal_set_btn_led(BTN_LFO, 1);
 
     uint8_t play_led = (hs->is_playing || (btns_mask & (1u << BTN_PLAY))) ? 1 : 0;
     if (hs->is_playing && hs->ending_armed != ENDING_NONE) {

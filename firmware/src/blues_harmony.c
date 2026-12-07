@@ -1,22 +1,28 @@
 #include "blues_harmony.h"
 
-static const ScaleDegreeInfo G_DEGREE_INFO_TBL[12] = {
-    { DEG_I7,            CHORD_DOM7, 0 },
-    { DEG_IV7,           CHORD_DOM7, 5 },
-    { DEG_V7,            CHORD_DOM7, 7 },
-    { DEG_i7,            CHORD_MIN7, 0 },
-    { DEG_iv7,           CHORD_MIN7, 5 },
-    { DEG_v7,            CHORD_MIN7, 7 },
-    { DEG_ii7,           CHORD_MIN7, 2 },
-    { DEG_vi7,           CHORD_MIN7, 9 },
-    { DEG_VI7,           CHORD_DOM7, 9 },
-    { DEG_bVI7,          CHORD_DOM7, 8 },
-    { DEG_bVII7,         CHORD_DOM7, 10 },
-    { DEG_SHARP_IV_DIM7, CHORD_DIM7, 6 }
+static const ScaleDegreeInfo G_DEGREE_INFO_TBL[NUM_SCALE_DEGREES] = {
+    { DEG_I7,            CHORD_DOM7,    0 },
+    { DEG_IV7,           CHORD_DOM7,    5 },
+    { DEG_V7,            CHORD_DOM7,    7 },
+    { DEG_i7,            CHORD_MIN7,    0 },
+    { DEG_iv7,           CHORD_MIN7,    5 },
+    { DEG_v7,            CHORD_MIN7,    7 },
+    { DEG_ii7,           CHORD_MIN7,    2 },
+    { DEG_vi7,           CHORD_MIN7,    9 },
+    { DEG_VI7,           CHORD_DOM7,    9 },
+    { DEG_bVI7,          CHORD_DOM7,    8 },
+    { DEG_bVII7,         CHORD_DOM7,    10 },
+    { DEG_SHARP_IV_DIM7, CHORD_DIM7,    6 },
+    { DEG_ii_m7b5,       CHORD_MIN7B5,  2 },
+    { DEG_V7alt,         CHORD_DOM7ALT, 7 },
+    { DEG_iii7,          CHORD_MIN7,    4 },
+    { DEG_bIII7,         CHORD_DOM7,    3 },
+    { DEG_bII7,          CHORD_DOM7,    1 },
+    { DEG_Imaj7,         CHORD_MAJ7,    0 }
 };
 
 ScaleDegreeInfo harmony_get_degree_info(ScaleDegree deg) {
-    if ((int)deg >= 0 && (int)deg < 12) return G_DEGREE_INFO_TBL[(int)deg];
+    if ((int)deg >= 0 && (int)deg < NUM_SCALE_DEGREES) return G_DEGREE_INFO_TBL[(int)deg];
     return G_DEGREE_INFO_TBL[0];
 }
 
@@ -38,15 +44,72 @@ static const BarSlot FORM_RIGHTEOUS_GRID[8] = {
     {DEG_IV7, DEG_IV7, 0},     {DEG_I7, DEG_I7, 0}
 };
 
+static const BarSlot FORM_MINOR_BLUES_GRID[12] = {
+    {DEG_i7, DEG_i7, 0},     {DEG_i7, DEG_i7, 0},   {DEG_i7, DEG_i7, 0}, {DEG_i7, DEG_i7, 0},
+    {DEG_iv7, DEG_iv7, 0},   {DEG_iv7, DEG_iv7, 0}, {DEG_i7, DEG_i7, 0}, {DEG_i7, DEG_i7, 0},
+    {DEG_bVI7, DEG_bVI7, 0}, {DEG_V7, DEG_V7, 0},   {DEG_i7, DEG_i7, 0}, {DEG_V7, DEG_V7, 0}
+};
+
+static const BarSlot FORM_MINOR_JAZZ_GRID[12] = {
+    {DEG_i7, DEG_i7, 0},        {DEG_ii_m7b5, DEG_V7alt, 1}, {DEG_i7, DEG_i7, 0},        {DEG_i7, DEG_i7, 0},
+    {DEG_iv7, DEG_iv7, 0},      {DEG_iv7, DEG_iv7, 0},       {DEG_i7, DEG_i7, 0},        {DEG_i7, DEG_i7, 0},
+    {DEG_ii_m7b5, DEG_ii_m7b5, 0}, {DEG_V7alt, DEG_V7alt, 0}, {DEG_i7, DEG_i7, 0},       {DEG_ii_m7b5, DEG_V7alt, 1}
+};
+
+static const BarSlot FORM_MINOR_QUICK_IV_GRID[12] = {
+    {DEG_i7, DEG_i7, 0},     {DEG_iv7, DEG_iv7, 0}, {DEG_i7, DEG_i7, 0}, {DEG_i7, DEG_i7, 0},
+    {DEG_iv7, DEG_iv7, 0},   {DEG_iv7, DEG_iv7, 0}, {DEG_i7, DEG_i7, 0}, {DEG_i7, DEG_i7, 0},
+    {DEG_bVI7, DEG_bVI7, 0}, {DEG_V7, DEG_V7, 0},   {DEG_i7, DEG_i7, 0}, {DEG_V7alt, DEG_V7alt, 0}
+};
+
+static const BarSlot FORM_DORIAN_VAMP_GRID[8] = {
+    {DEG_i7, DEG_i7, 0},   {DEG_IV7, DEG_IV7, 0}, {DEG_i7, DEG_i7, 0},   {DEG_IV7, DEG_IV7, 0},
+    {DEG_i7, DEG_i7, 0},   {DEG_IV7, DEG_IV7, 0}, {DEG_i7, DEG_i7, 0},   {DEG_IV7, DEG_IV7, 0}
+};
+
+static const BarSlot FORM_ANDALUSIAN_GRID[8] = {
+    {DEG_i7, DEG_i7, 0},     {DEG_bVII7, DEG_bVII7, 0}, {DEG_bVI7, DEG_bVI7, 0}, {DEG_V7alt, DEG_V7alt, 0},
+    {DEG_i7, DEG_i7, 0},     {DEG_bVII7, DEG_bVII7, 0}, {DEG_bVI7, DEG_bVI7, 0}, {DEG_V7alt, DEG_V7alt, 0}
+};
+
+static const BarSlot FORM_JAZZ_BLUES_GRID[12] = {
+    {DEG_I7, DEG_I7, 0},     {DEG_IV7, DEG_IV7, 0},           {DEG_I7, DEG_I7, 0},   {DEG_v7, DEG_I7, 1},
+    {DEG_IV7, DEG_IV7, 0},   {DEG_SHARP_IV_DIM7, DEG_SHARP_IV_DIM7, 0}, {DEG_I7, DEG_I7, 0}, {DEG_VI7, DEG_VI7, 0},
+    {DEG_ii7, DEG_ii7, 0},   {DEG_V7, DEG_V7, 0},             {DEG_I7, DEG_VI7, 1},  {DEG_ii7, DEG_V7, 1}
+};
+
+static const BarSlot FORM_STORMY_MONDAY_GRID[12] = {
+    {DEG_I7, DEG_I7, 0},     {DEG_IV7, DEG_IV7, 0}, {DEG_I7, DEG_I7, 0},     {DEG_I7, DEG_I7, 0},
+    {DEG_IV7, DEG_IV7, 0},   {DEG_IV7, DEG_IV7, 0}, {DEG_I7, DEG_ii7, 1},    {DEG_iii7, DEG_bIII7, 1},
+    {DEG_ii7, DEG_ii7, 0},   {DEG_V7, DEG_V7, 0},   {DEG_I7, DEG_IV7, 1},    {DEG_I7, DEG_V7, 1}
+};
+
+static const BarSlot FORM_FUNK_16BAR_GRID[16] = {
+    {DEG_I7, DEG_I7, 0},   {DEG_I7, DEG_I7, 0},   {DEG_I7, DEG_I7, 0},   {DEG_I7, DEG_I7, 0},
+    {DEG_IV7, DEG_IV7, 0}, {DEG_IV7, DEG_IV7, 0}, {DEG_I7, DEG_I7, 0},   {DEG_I7, DEG_I7, 0},
+    {DEG_V7, DEG_V7, 0},   {DEG_IV7, DEG_IV7, 0}, {DEG_V7, DEG_V7, 0},   {DEG_IV7, DEG_IV7, 0},
+    {DEG_V7, DEG_V7, 0},   {DEG_IV7, DEG_IV7, 0}, {DEG_I7, DEG_I7, 0},   {DEG_I7, DEG_I7, 0}
+};
+
 uint8_t harmony_form_bars(FormMode mode) {
-    return (mode == FORM_8BAR || mode == FORM_I_bVII_IV) ? 8 : 12;
+    switch (mode) {
+        case FORM_8BAR:
+        case FORM_I_bVII_IV:
+        case FORM_DORIAN_VAMP:
+        case FORM_ANDALUSIAN:
+            return 8;
+        case FORM_FUNK_16BAR:
+            return 16;
+        default:
+            return 12;
+    }
 }
 
-static const BarSlot FORM_MINOR_BLUES_GRID[12] = {
-    {DEG_i7, DEG_i7, 0},   {DEG_i7, DEG_i7, 0},   {DEG_i7, DEG_i7, 0}, {DEG_i7, DEG_i7, 0},
-    {DEG_iv7, DEG_iv7, 0}, {DEG_iv7, DEG_iv7, 0}, {DEG_i7, DEG_i7, 0}, {DEG_i7, DEG_i7, 0},
-    {DEG_bVI7, DEG_bVI7, 0}, {DEG_V7, DEG_V7, 0}, {DEG_i7, DEG_i7, 0}, {DEG_V7, DEG_V7, 0}
-};
+uint8_t harmony_is_minor_form(FormMode mode) {
+    return (mode == FORM_MINOR_BLUES || mode == FORM_MINOR_JAZZ ||
+            mode == FORM_MINOR_QUICK_IV || mode == FORM_DORIAN_VAMP ||
+            mode == FORM_ANDALUSIAN) ? 1u : 0u;
+}
 
 void harmony_init(HarmonyState *hs) {
     hs->root_semitone = 4; // E Default
@@ -71,6 +134,9 @@ void harmony_init(HarmonyState *hs) {
     hs->easy_lead = 0;
     hs->lead_home = 0;
     hs->lead_transpose = 0;
+    hs->lead_scale = SCALE_BLUES;
+    hs->keys_voicing = VOICING_AUTO;
+    hs->turnaround_mode = TURN_AUTO;
     hs->heat_level = 3;
     hs->vis_bass_pulse = 0;
     hs->vis_keys_pulse = 0;
@@ -155,7 +221,13 @@ IntroMode harmony_resolve_intro_style(IntroMode mode, GrooveStyle groove) {
         case GROOVE_NOLA_FUNK:
         case GROOVE_BLUES_FUNK:
         case GROOVE_SLOW_NEO_FUNK:
+        case GROOVE_LATIN_ROCK:
+        case GROOVE_BOOM_BAP:
+        case GROOVE_AFROBEAT:
             return INTRO_FUNK_2BAR;
+        case GROOVE_REGGAE_DROP:
+        case GROOVE_HALFTIME_HEAVY:
+            return INTRO_CLICK_1BAR;
         default:
             return INTRO_TURNAROUND_2BAR;
     }
@@ -198,9 +270,34 @@ void harmony_start_playback(HarmonyState *hs, GrooveStyle groove, uint8_t force_
     hs->ui_dirty = 1;
 }
 
+static BarSlot apply_turnaround_override(const HarmonyState *hs, BarSlot slot, uint8_t is_minor) {
+    uint8_t bar = hs->current_bar % 12;
+    if (bar < 10) return slot;
+    TurnaroundMode tm = (TurnaroundMode)(hs->turnaround_mode % NUM_TURNAROUND_MODES);
+    if (tm == TURN_CLASSIC) return slot;
+    if (tm == TURN_AUTO) {
+        if (hs->chorus_count == 0 || hs->heat_level < 3) return slot;
+        /* Cycle organically across choruses at Heat >= 3 */
+        uint8_t pick = (uint8_t)((hs->chorus_count - 1u) % 3u);
+        tm = (pick == 0) ? TURN_WALKDOWN : (pick == 1) ? TURN_DIM_CLIMB : TURN_JAZZ_II_V;
+    }
+    if (tm == TURN_WALKDOWN) {
+        if (bar == 10) { slot.primary = is_minor ? DEG_i7 : DEG_I7; slot.secondary = DEG_bVI7; slot.has_split = 1; }
+        else           { slot.primary = DEG_bVI7; slot.secondary = is_minor ? DEG_V7alt : DEG_V7; slot.has_split = 1; }
+    } else if (tm == TURN_DIM_CLIMB) {
+        if (bar == 10) { slot.primary = is_minor ? DEG_i7 : DEG_I7; slot.secondary = DEG_SHARP_IV_DIM7; slot.has_split = 1; }
+        else           { slot.primary = is_minor ? DEG_i7 : DEG_I7; slot.secondary = is_minor ? DEG_V7alt : DEG_V7; slot.has_split = 1; }
+    } else if (tm == TURN_JAZZ_II_V) {
+        if (bar == 10) { slot.primary = is_minor ? DEG_i7 : DEG_I7; slot.secondary = is_minor ? DEG_bVI7 : DEG_VI7; slot.has_split = 1; }
+        else           { slot.primary = is_minor ? DEG_ii_m7b5 : DEG_ii7; slot.secondary = is_minor ? DEG_V7alt : DEG_V7; slot.has_split = 1; }
+    }
+    return slot;
+}
+
 BarSlot harmony_get_current_bar_slot(const HarmonyState *hs) {
-    ScaleDegree root_deg = (hs->form_mode == FORM_MINOR_BLUES) ? DEG_i7 : DEG_I7;
-    ScaleDegree four_deg = (hs->form_mode == FORM_MINOR_BLUES) ? DEG_iv7 : DEG_IV7;
+    uint8_t is_minor = harmony_is_minor_form(hs->form_mode);
+    ScaleDegree root_deg = is_minor ? DEG_i7 : DEG_I7;
+    ScaleDegree four_deg = (hs->form_mode == FORM_DORIAN_VAMP) ? DEG_IV7 : (is_minor ? DEG_iv7 : DEG_IV7);
 
     if (hs->is_vamp_mode) {
         BarSlot slot;
@@ -262,8 +359,29 @@ BarSlot harmony_get_current_bar_slot(const HarmonyState *hs) {
     if (hs->form_mode == FORM_I_bVII_IV) {
         return FORM_RIGHTEOUS_GRID[hs->current_bar % 8];
     }
+    if (hs->form_mode == FORM_DORIAN_VAMP) {
+        return FORM_DORIAN_VAMP_GRID[hs->current_bar % 8];
+    }
+    if (hs->form_mode == FORM_ANDALUSIAN) {
+        return FORM_ANDALUSIAN_GRID[hs->current_bar % 8];
+    }
+    if (hs->form_mode == FORM_FUNK_16BAR) {
+        return FORM_FUNK_16BAR_GRID[hs->current_bar % 16];
+    }
     if (hs->form_mode == FORM_MINOR_BLUES) {
-        return FORM_MINOR_BLUES_GRID[hs->current_bar % 12];
+        return apply_turnaround_override(hs, FORM_MINOR_BLUES_GRID[hs->current_bar % 12], 1);
+    }
+    if (hs->form_mode == FORM_MINOR_JAZZ) {
+        return apply_turnaround_override(hs, FORM_MINOR_JAZZ_GRID[hs->current_bar % 12], 1);
+    }
+    if (hs->form_mode == FORM_MINOR_QUICK_IV) {
+        return apply_turnaround_override(hs, FORM_MINOR_QUICK_IV_GRID[hs->current_bar % 12], 1);
+    }
+    if (hs->form_mode == FORM_JAZZ_BLUES) {
+        return apply_turnaround_override(hs, FORM_JAZZ_BLUES_GRID[hs->current_bar % 12], 0);
+    }
+    if (hs->form_mode == FORM_STORMY_MONDAY) {
+        return apply_turnaround_override(hs, FORM_STORMY_MONDAY_GRID[hs->current_bar % 12], 0);
     }
 
     // FORM_12BAR and standard blues variations
@@ -316,7 +434,7 @@ BarSlot harmony_get_current_bar_slot(const HarmonyState *hs) {
         slot.secondary = DEG_V7;
         slot.has_split = 1;
     }
-    return slot;
+    return apply_turnaround_override(hs, slot, 0);
 }
 
 BarSlot harmony_get_next_bar_slot(const HarmonyState *hs) {
@@ -366,9 +484,11 @@ void seq_advance_bar(HarmonyState *hs) {
             case CUE_HOLD_CHORD:
                 hs->hold_chord_active ^= 1;
                 break;
-            case CUE_FORCE_TURNAROUND:
-                hs->current_bar = (harmony_form_bars(hs->form_mode) == 8) ? 6 : 10;
+            case CUE_FORCE_TURNAROUND: {
+                uint8_t mb = harmony_form_bars(hs->form_mode);
+                hs->current_bar = (mb >= 2) ? (uint8_t)(mb - 2) : 0;
                 return;
+            }
             case CUE_STOP_TIME:
                 hs->stop_time_counter = 4;
                 cue_was_stop_time = 1;

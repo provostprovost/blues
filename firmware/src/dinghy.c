@@ -203,6 +203,8 @@ static void init_factory_presets(void) {
         p->lead_fx2 = f->fx2;
         p->lead_fx2_amt = f->fx2_amt;
         p->lead_slide = f->slide;
+        p->keys_voicing = VOICING_AUTO;
+        p->turnaround_mode = TURN_AUTO;
         {
             HarmonyState tmp_hs;
             arranger_apply_groove_defaults(&tmp_hs, p, (GrooveStyle)p->groove_style);
@@ -230,13 +232,18 @@ static void app_main(void) {
         }
     }
 
-    uint8_t saved_easy_lead = 0, saved_lead_home = 0;
+    uint8_t saved_easy_lead = 0, saved_lead_home = 0, saved_lead_scale = SCALE_BLUES;
     int8_t saved_lead_transpose = 0;
     GlobalSettings gs;
     int gs_ok = (hal_settings_load(&gs, sizeof(gs)) == 0);
+    if (!gs_ok && hal_settings_load(&gs, GLOBAL_SETTINGS_V2_SIZE) == 0) {   /* saved by 2.3.1 / 2.3.2 */
+        gs.lead_scale = SCALE_BLUES;
+        gs_ok = 1;
+    }
     if (!gs_ok && hal_settings_load(&gs, GLOBAL_SETTINGS_V1_SIZE) == 0) {   /* saved by 2.3 or before */
         gs.lead_home = 0;
         gs.lead_transpose = 0;
+        gs.lead_scale = SCALE_BLUES;
         gs_ok = 1;
     }
     if (gs_ok && gs.magic == SETTINGS_MAGIC) {
@@ -244,6 +251,7 @@ static void app_main(void) {
         saved_easy_lead = gs.easy_lead ? 1 : 0;
         saved_lead_home = (gs.lead_home <= 12) ? gs.lead_home : 0;
         saved_lead_transpose = (gs.lead_transpose >= -12 && gs.lead_transpose <= 12) ? gs.lead_transpose : 0;
+        saved_lead_scale = gs.lead_scale % NUM_LEAD_SCALE_MODES;
     }
 
     // 3. Initialize Harmony engine (defaults to STOPPED on boot)
@@ -266,6 +274,9 @@ static void app_main(void) {
     g_harmony.easy_lead = saved_easy_lead ? 1 : g_presets[g_active_preset].easy_lead;
     g_harmony.lead_home = saved_lead_home;
     g_harmony.lead_transpose = saved_lead_transpose;
+    g_harmony.lead_scale = saved_lead_scale;
+    g_harmony.keys_voicing = g_presets[g_active_preset].keys_voicing % NUM_VOICING_MODES;
+    g_harmony.turnaround_mode = g_presets[g_active_preset].turnaround_mode % NUM_TURNAROUND_MODES;
     uint8_t hl = g_presets[g_active_preset].heat_level;
     g_harmony.heat_level = (hl >= 1 && hl <= 5) ? hl : 3;
     g_last_voicing.count = 0;

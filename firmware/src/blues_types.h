@@ -16,13 +16,25 @@ typedef enum {
     DEG_VI7,
     DEG_bVI7,
     DEG_bVII7,
-    DEG_SHARP_IV_DIM7
+    DEG_SHARP_IV_DIM7,
+    /* 2.4 extended jazz / minor / chromatic degrees */
+    DEG_ii_m7b5,
+    DEG_V7alt,
+    DEG_iii7,
+    DEG_bIII7,
+    DEG_bII7,
+    DEG_Imaj7
 } ScaleDegree;
+
+#define NUM_SCALE_DEGREES 18
 
 typedef enum {
     CHORD_DOM7 = 0,
     CHORD_MIN7,
-    CHORD_DIM7
+    CHORD_DIM7,
+    CHORD_MIN7B5,
+    CHORD_DOM7ALT,
+    CHORD_MAJ7
 } ChordQuality;
 
 typedef struct {
@@ -36,10 +48,52 @@ typedef enum {
     FORM_145_OPENING,
     FORM_8BAR,
     FORM_MINOR_BLUES,
-    FORM_I_bVII_IV
+    FORM_I_bVII_IV,
+    /* 2.4 minor, modal, jazz & funk forms */
+    FORM_MINOR_JAZZ,
+    FORM_MINOR_QUICK_IV,
+    FORM_DORIAN_VAMP,
+    FORM_ANDALUSIAN,
+    FORM_JAZZ_BLUES,
+    FORM_STORMY_MONDAY,
+    FORM_FUNK_16BAR
 } FormMode;
 
-#define NUM_FORM_MODES 6
+#define NUM_FORM_MODES 13
+
+typedef enum {
+    SCALE_BLUES = 0,        // 1 b3 4 b5 5 b7 (Minor Blues)
+    SCALE_COMBO,            // 1 2 b3 3 4 b5 5 6 b7 (Major + Minor Blues combined)
+    SCALE_DORIAN,           // 1 2 b3 4 5 6 b7
+    SCALE_MIXO,             // 1 2 3 4 5 6 b7 (Mixolydian)
+    SCALE_HARM_MIN,         // 1 2 b3 4 5 b6 7 (Harmonic Minor)
+    SCALE_BYZANTINE,        // 1 b2 3 4 5 b6 7 (Double Harmonic / Byzantine)
+    SCALE_HUNGARIAN,        // 1 2 b3 #4 5 b6 7 (Double Harmonic Minor / Hungarian)
+    SCALE_PHRYG_DOM,        // 1 b2 3 4 5 b6 b7 (Phrygian Dominant)
+    SCALE_SMART             // Chord-reactive: adapts LEDs & Easy Lead per chord
+} LeadScaleMode;
+
+#define NUM_LEAD_SCALE_MODES 9
+
+typedef enum {
+    VOICING_AUTO = 0,       // Matches groove/form automatically
+    VOICING_CLASSIC,        // Traditional blues R-3-5-b7
+    VOICING_JAZZ_9,         // Lush 3-5-7-9 / m9 extensions
+    VOICING_ROOTLESS,       // Rootless 3-7-9-13 jazz shells
+    VOICING_HENDRIX         // Gritty 3-7-#9 / altered blues voicings
+} KeysVoicingMode;
+
+#define NUM_VOICING_MODES 5
+
+typedef enum {
+    TURN_AUTO = 0,          // Evolves with Chorus & Band Heat
+    TURN_CLASSIC,           // Straight form turnaround (I - V)
+    TURN_WALKDOWN,          // Chromatic bVI7 -> V7 turnaround
+    TURN_DIM_CLIMB,         // I -> #IVdim7 -> V7 climb
+    TURN_JAZZ_II_V          // I VI7 | ii7 V7 (or iiø7 V7alt in minor)
+} TurnaroundMode;
+
+#define NUM_TURNAROUND_MODES 5
 
 typedef enum {
     VAR_FLAT_FOUR = 0,
@@ -111,11 +165,18 @@ typedef enum {
     GROOVE_BLUES_FUNK,
     GROOVE_SLOW_NEO_FUNK,
     GROOVE_COUNTRY_TWANG,
-    GROOVE_SWAMP_ROCK
+    GROOVE_SWAMP_ROCK,
+    /* 2.4 new musical grooves */
+    GROOVE_LATIN_ROCK,
+    GROOVE_BOSSA_BLUES,
+    GROOVE_BOOM_BAP,
+    GROOVE_REGGAE_DROP,
+    GROOVE_HALFTIME_HEAVY,
+    GROOVE_AFROBEAT
 } GrooveStyle;
 
-#define NUM_GROOVES 20
-/* Drum beats: the 20 groove beats, then the "Classic" (pre-2.3) beats, condensed to the ones that differ */
+#define NUM_GROOVES 26
+/* Drum beats: the 26 groove beats, then the "Classic" (pre-2.3) beats, condensed to the ones that differ */
 typedef enum {
     DPAT_CL_12_8 = NUM_GROOVES,
     DPAT_CL_SHUFFLE,
@@ -128,7 +189,7 @@ typedef enum {
     DPAT_CL_STOMP,
     DPAT_CL_JAZZ_RIDE
 } ClassicDrumPattern;
-#define NUM_DRUM_PATTERNS 30
+#define NUM_DRUM_PATTERNS 36
 
 /* Drum voices (bit index in PerformanceFrame.drum_mask, index into drum_vel) */
 enum { DV_KICK = 0, DV_SNARE, DV_HAT, DV_RIM, DV_HAT_OPEN, DV_RIDE, DV_CRASH, DV_TOM_HI, DV_TOM_LO, NUM_DRUM_VOICES };
@@ -180,11 +241,17 @@ typedef enum {
     BASS_RIFF_NOLA,
     BASS_RIFF_COUNTRY,
     BASS_RIFF_SWAMP,
-    BASS_RIFF_JAZZ_WALK
+    BASS_RIFF_JAZZ_WALK,
+    /* 2.4 riff lines */
+    BASS_RIFF_LATIN_TUMBAO,
+    BASS_RIFF_REGGAE_DROP,
+    BASS_RIFF_BOSSA_2FEEL,
+    BASS_RIFF_SLAP_OCTAVE,
+    BASS_RIFF_MODAL_PEDAL
 } BassStyle;
 
 #define NUM_CLASSIC_BASS_STYLES 12
-#define NUM_BASS_STYLES 25
+#define NUM_BASS_STYLES 30
 
 typedef enum {
     KEYS_STYLE_CHARLESTON = 0,
@@ -198,10 +265,17 @@ typedef enum {
     KEYS_STYLE_RUMBA_MONTUNO,
     KEYS_STYLE_SLOW_12_8,
     KEYS_STYLE_FUNK_CLAV,
-    KEYS_STYLE_COUNTRY_CHOP
+    KEYS_STYLE_COUNTRY_CHOP,
+    /* 2.4 keys comping styles */
+    KEYS_STYLE_LATIN_MONTUNO,
+    KEYS_STYLE_B3_SWELL,
+    KEYS_STYLE_NEOSOUL_ARP,
+    KEYS_STYLE_JAZZ_SHELL,
+    KEYS_STYLE_REGGAE_SKANK,
+    KEYS_STYLE_BARRELHOUSE
 } KeysStyle;
 
-#define NUM_KEYS_STYLES 12
+#define NUM_KEYS_STYLES 18
 
 typedef enum {
     KEYS_RHODES = 0,
@@ -385,6 +459,9 @@ typedef struct {
     uint8_t     heat_level;
     uint8_t     lead_home;      // 0: off; 1..12: the lead keyboard plays as if in this key (pitch class + 1)
     int8_t      lead_transpose; // -12..+12 semitones, on top of lead_home
+    uint8_t     lead_scale;     // LeadScaleMode (2.4)
+    uint8_t     keys_voicing;   // KeysVoicingMode (2.4)
+    uint8_t     turnaround_mode;// TurnaroundMode (2.4)
     volatile uint8_t vis_bass_pulse;
     volatile uint8_t vis_keys_pulse;
     volatile uint8_t vis_drum_pulse;
@@ -435,6 +512,8 @@ typedef struct {
     uint8_t  lead_fx2;
     uint8_t  lead_fx2_amt;
     uint8_t  lead_slide;      // 0..100: glide / bend time, 0 instant .. 100 = 1.5 s
+    uint8_t  keys_voicing;    // KeysVoicingMode (2.4)
+    uint8_t  turnaround_mode; // TurnaroundMode (2.4)
 } PresetConfig;
 
 typedef struct {
@@ -443,9 +522,11 @@ typedef struct {
     uint8_t  master_tuning;
     uint8_t  count_in_enabled;
     uint8_t  easy_lead;
-    uint8_t  lead_home;       // (2.4) HarmonyState.lead_home
-    int8_t   lead_transpose;  // (2.4) HarmonyState.lead_transpose
+    uint8_t  lead_home;       // (2.3.1) HarmonyState.lead_home
+    int8_t   lead_transpose;  // (2.3.1) HarmonyState.lead_transpose
+    uint8_t  lead_scale;      // (2.4) HarmonyState.lead_scale
 } GlobalSettings;
 #define GLOBAL_SETTINGS_V1_SIZE 8u   /* 2.3 and before: no lead_home / lead_transpose */
+#define GLOBAL_SETTINGS_V2_SIZE 10u  /* 2.3.1: lead_home + lead_transpose, no lead_scale */
 
 #endif // BLUES_TYPES_H
