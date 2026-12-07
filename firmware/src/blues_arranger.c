@@ -181,125 +181,182 @@ uint8_t bass_compute_note(ChordContext current, ChordContext next, uint8_t beat,
 
 static KeysVoicingMode resolve_voicing_mode(KeysVoicingMode mode, GrooveStyle groove, FormMode form) {
     if (mode != VOICING_AUTO) return mode;
-    if (form == FORM_JAZZ_BLUES || form == FORM_MINOR_JAZZ || form == FORM_STORMY_MONDAY ||
+    if (form == FORM_JAZZ_BLUES || form == FORM_MINOR_JAZZ ||
         groove == GROOVE_JAZZ_SHUFFLE || groove == GROOVE_BOSSA_BLUES) {
         return VOICING_ROOTLESS;
     }
     if (groove == GROOVE_BOOM_BAP || groove == GROOVE_SLOW_NEO_FUNK ||
-        groove == GROOVE_LATIN_ROCK || form == FORM_DORIAN_VAMP) {
+        form == FORM_DORIAN_VAMP) {
         return VOICING_JAZZ_9;
-    }
-    if (groove == GROOVE_POCKET_FUNK || groove == GROOVE_BLUES_FUNK ||
-        groove == GROOVE_HALFTIME_HEAVY || form == FORM_ANDALUSIAN) {
-        return VOICING_HENDRIX;
     }
     return VOICING_CLASSIC;
 }
 
-static uint8_t wrap_keys_pitch(uint8_t pc, uint8_t lo, uint8_t hi) {
-    uint8_t n = (uint8_t)(60u + (pc % 12u));
-    while (n < lo) n += 12;
-    while (n > hi) n -= 12;
-    return n;
+/* Build a stacked upward voicing from a root pitch class + semitone offsets, then shift the entire chord
+ * together by octaves so its center sits closest to `target_center` (keeps all intervals intact — zero m2 clashes). */
+static Voicing build_stacked_voicing(uint8_t root_pc, const int8_t *offs, uint8_t count, int target_center) {
+    Voicing v;
+    v.count = count;
+    int base = 60 + (int)(root_pc % 12u);
+    int sum = 0;
+    for (uint8_t i = 0; i < count; i++) sum += base + offs[i];
+    int center = sum / (int)count;
+    while (center > target_center + 6) { base -= 12; center -= 12; }
+    while (center < target_center - 6) { base += 12; center += 12; }
+    while (base + offs[0] < 57) base += 12;
+    while (base + offs[count - 1] > 84) base -= 12;
+    for (uint8_t i = 0; i < count; i++) {
+        v.notes[i] = (uint8_t)(base + offs[i]);
+    }
+    return v;
 }
 
 Voicing voice_lead_select_ex(Voicing prev_voicing, ScaleDegree degree, uint8_t root_semitone, uint8_t variation,
                              KeysVoicingMode voicing_mode, GrooveStyle groove, FormMode form) {
-    Voicing candidates[4];
     ScaleDegreeInfo info = harmony_get_degree_info(degree);
     KeysVoicingMode vm = resolve_voicing_mode(voicing_mode, groove, form);
-    uint8_t root = (root_semitone + info.semitone_offset) % 12;
-    uint8_t third = (info.quality == CHORD_MIN7 || info.quality == CHORD_DIM7 || info.quality == CHORD_MIN7B5) ? 3 : 4;
-    uint8_t fifth = (info.quality == CHORD_DIM7 || info.quality == CHORD_MIN7B5) ? 6 : 7;
-    uint8_t seventh = (info.quality == CHORD_DIM7) ? 9 : (info.quality == CHORD_MAJ7) ? 11 : 10;
-    uint8_t ninth = (info.quality == CHORD_DOM7ALT) ? 15 : 14; // #9 on altered dom7, natural 9 otherwise
-    uint8_t thirteenth = (info.quality == CHORD_DOM7ALT) ? 8 : (info.quality == CHORD_MIN7 || info.quality == CHORD_MIN7B5) ? 5 : 9; // b13 on alt, 11th on minor, 13th on dom/maj
-
-    // Pitch anchor: MUST add to 60 (C4, multiple of 12!) so pitch classes are never transposed, then wrap to F4..Ab5 (65..80)
-    uint8_t r_note  = wrap_keys_pitch(root, 65, 76);
-    uint8_t t_note  = wrap_keys_pitch((uint8_t)(root + third), 65, 76);
-    uint8_t s_note  = wrap_keys_pitch((uint8_t)(root + seventh), 65, 76);
-    uint8_t f_note  = wrap_keys_pitch((uint8_t)(root + fifth), 65, 76);
-    uint8_t n_note  = wrap_keys_pitch((uint8_t)(root + ninth), 67, 78);
-    uint8_t c_note  = wrap_keys_pitch((uint8_t)(root + thirteenth), 67, 78);
-    uint8_t s9_note = wrap_keys_pitch((uint8_t)(root + 15u), 67, 78); // Hendrix #9
-
-    uint8_t top_ext = r_note;
-    uint8_t mid_ext = f_note;
-    if (vm == VOICING_JAZZ_9) {
-        top_ext = n_note;
-    } else if (vm == VOICING_ROOTLESS) {
-        top_ext = n_note;
-        mid_ext = c_note; // Rootless 3-7-9-13 (or 3-7-9-11 on minor)
-    } else if (vm == VOICING_HENDRIX) {
-        top_ext = (info.quality == CHORD_DOM7 || info.quality == CHORD_DOM7ALT) ? s9_note : n_note;
-    } else {
-        // VOICING_CLASSIC: Root by default (pure R-3-5-b7), 9th only at high variation (> 75) or on altered dom7
-        top_ext = (variation > 75 || info.quality == CHORD_DOM7ALT) ? n_note : r_note;
-    }
+    uint8_t root = (uint8_t)((root_semitone + info.semitone_offset) % 12u);
 
     uint8_t vcount = (variation <= 30) ? 2 : (variation <= 60) ? 3 : 4;
     if (vm == VOICING_ROOTLESS && vcount < 3) vcount = 3;
 
-    // Candidate 0: Core 7th/9th Voicing (3rd + 7th + 5th/13th + Root/9th)
-    candidates[0].notes[0] = t_note;
-    candidates[0].notes[1] = s_note;
-    candidates[0].notes[2] = mid_ext;
-    candidates[0].notes[3] = top_ext;
-    candidates[0].count = vcount;
+    /* Textbook stacked shapes (every adjacent interval >= 2 semitones; zero minor-2nd crunches).
+     * Up to 4 inversions per quality/mode so voice-leading picks the smoothest motion from prev_voicing. */
+    int8_t shapes[4][4];
+    uint8_t nshapes = 0;
 
-    // Candidate 1: Root-Anchored (or Rootless A) Voicing
-    candidates[1].notes[0] = (vm == VOICING_ROOTLESS) ? t_note : r_note;
-    candidates[1].notes[1] = (vm == VOICING_ROOTLESS) ? mid_ext : t_note;
-    candidates[1].notes[2] = s_note;
-    candidates[1].notes[3] = (vm == VOICING_ROOTLESS) ? top_ext : mid_ext;
-    candidates[1].count = vcount;
-
-    // Candidate 2: B Inversion (7th on bottom + 3rd + 5th/13th + Root/9th)
-    candidates[2].notes[0] = (uint8_t)(s_note > 71 ? s_note - 12 : s_note);
-    candidates[2].notes[1] = t_note;
-    candidates[2].notes[2] = mid_ext;
-    candidates[2].notes[3] = top_ext;
-    candidates[2].count = vcount;
-
-    // Candidate 3: Open Organ / Spread Voicing
-    candidates[3].notes[0] = t_note;
-    candidates[3].notes[1] = mid_ext;
-    candidates[3].notes[2] = s_note;
-    candidates[3].notes[3] = top_ext;
-    candidates[3].count = vcount;
-
-    // Sort notes ascending within each candidate to guarantee clean register ordering
-    for (int i = 0; i < 4; i++) {
-        for (int a = 0; a < 3; a++) {
-            for (int b = a + 1; b < 4; b++) {
-                if (candidates[i].notes[a] > candidates[i].notes[b]) {
-                    uint8_t tmp = candidates[i].notes[a];
-                    candidates[i].notes[a] = candidates[i].notes[b];
-                    candidates[i].notes[b] = tmp;
+    if (vcount == 2) {
+        /* 2-note guide-tone shells (3rd + 7th in both inversions) */
+        int8_t t = (info.quality == CHORD_MIN7 || info.quality == CHORD_DIM7 || info.quality == CHORD_MIN7B5) ? 3 : 4;
+        int8_t s = (info.quality == CHORD_DIM7) ? 9 : (info.quality == CHORD_MAJ7) ? 11 : 10;
+        shapes[0][0] = t;            shapes[0][1] = s;
+        shapes[1][0] = (int8_t)(s - 12); shapes[1][1] = t;
+        nshapes = 2;
+    } else if (vcount == 3) {
+        if (info.quality == CHORD_DIM7) {
+            static const int8_t d0[3] = {0, 3, 6}, d1[3] = {3, 6, 9}, d2[3] = {6, 9, 12};
+            for (int i = 0; i < 3; i++) { shapes[0][i] = d0[i]; shapes[1][i] = d1[i]; shapes[2][i] = d2[i]; }
+            nshapes = 3;
+        } else if (info.quality == CHORD_MIN7B5) {
+            static const int8_t h0[3] = {3, 6, 10}, h1[3] = {-2, 3, 6}, h2[3] = {0, 3, 6};
+            for (int i = 0; i < 3; i++) { shapes[0][i] = h0[i]; shapes[1][i] = h1[i]; shapes[2][i] = h2[i]; }
+            nshapes = 3;
+        } else if (info.quality == CHORD_DOM7ALT) {
+            static const int8_t a0[3] = {4, 10, 15}, a1[3] = {-2, 4, 8}, a2[3] = {4, 8, 10};
+            for (int i = 0; i < 3; i++) { shapes[0][i] = a0[i]; shapes[1][i] = a1[i]; shapes[2][i] = a2[i]; }
+            nshapes = 3;
+        } else if (info.quality == CHORD_MAJ7) {
+            static const int8_t m0[3] = {4, 7, 11}, m1[3] = {-1, 4, 7}, m2[3] = {0, 4, 11};
+            for (int i = 0; i < 3; i++) { shapes[0][i] = m0[i]; shapes[1][i] = m1[i]; shapes[2][i] = m2[i]; }
+            nshapes = 3;
+        } else if (info.quality == CHORD_MIN7) {
+            if (vm == VOICING_JAZZ_9 || vm == VOICING_ROOTLESS) {
+                static const int8_t r0[3] = {3, 10, 14}, r1[3] = {-2, 3, 7}, r2[3] = {3, 7, 10};
+                for (int i = 0; i < 3; i++) { shapes[0][i] = r0[i]; shapes[1][i] = r1[i]; shapes[2][i] = r2[i]; }
+            } else {
+                static const int8_t c0[3] = {3, 7, 10}, c1[3] = {0, 3, 10}, c2[3] = {-2, 3, 7};
+                for (int i = 0; i < 3; i++) { shapes[0][i] = c0[i]; shapes[1][i] = c1[i]; shapes[2][i] = c2[i]; }
+            }
+            nshapes = 3;
+        } else { /* CHORD_DOM7 */
+            if (vm == VOICING_HENDRIX) {
+                static const int8_t x0[3] = {4, 10, 15}, x1[3] = {-2, 4, 15};
+                for (int i = 0; i < 3; i++) { shapes[0][i] = x0[i]; shapes[1][i] = x1[i]; }
+                nshapes = 2;
+            } else if (vm == VOICING_ROOTLESS) {
+                static const int8_t r0[3] = {4, 10, 14}, r1[3] = {-2, 4, 9};
+                for (int i = 0; i < 3; i++) { shapes[0][i] = r0[i]; shapes[1][i] = r1[i]; }
+                nshapes = 2;
+            } else if (vm == VOICING_JAZZ_9) {
+                static const int8_t j0[3] = {4, 10, 14}, j1[3] = {-2, 2, 4};
+                for (int i = 0; i < 3; i++) { shapes[0][i] = j0[i]; shapes[1][i] = j1[i]; }
+                nshapes = 2;
+            } else {
+                static const int8_t c0[3] = {4, 7, 10}, c1[3] = {0, 4, 10}, c2[3] = {-2, 4, 7};
+                for (int i = 0; i < 3; i++) { shapes[0][i] = c0[i]; shapes[1][i] = c1[i]; shapes[2][i] = c2[i]; }
+                nshapes = 3;
+            }
+        }
+    } else { /* vcount == 4 */
+        if (info.quality == CHORD_DIM7) {
+            static const int8_t d0[4] = {0, 3, 6, 9}, d1[4] = {3, 6, 9, 12}, d2[4] = {-3, 0, 3, 6};
+            for (int i = 0; i < 4; i++) { shapes[0][i] = d0[i]; shapes[1][i] = d1[i]; shapes[2][i] = d2[i]; }
+            nshapes = 3;
+        } else if (info.quality == CHORD_MIN7B5) {
+            static const int8_t h0[4] = {0, 3, 6, 10}, h1[4] = {3, 6, 10, 14}, h2[4] = {-2, 0, 3, 6};
+            for (int i = 0; i < 4; i++) { shapes[0][i] = h0[i]; shapes[1][i] = h1[i]; shapes[2][i] = h2[i]; }
+            nshapes = 3;
+        } else if (info.quality == CHORD_DOM7ALT) {
+            static const int8_t a0[4] = {4, 8, 10, 15}, a1[4] = {-2, 1, 4, 8}, a2[4] = {0, 4, 10, 15};
+            for (int i = 0; i < 4; i++) { shapes[0][i] = a0[i]; shapes[1][i] = a1[i]; shapes[2][i] = a2[i]; }
+            nshapes = 3;
+        } else if (info.quality == CHORD_MAJ7) {
+            static const int8_t m0[4] = {4, 7, 11, 14}, m1[4] = {-1, 2, 4, 7}, m2[4] = {0, 4, 7, 11};
+            for (int i = 0; i < 4; i++) { shapes[0][i] = m0[i]; shapes[1][i] = m1[i]; shapes[2][i] = m2[i]; }
+            nshapes = 3;
+        } else if (info.quality == CHORD_MIN7) {
+            if (vm == VOICING_JAZZ_9 || vm == VOICING_ROOTLESS) {
+                static const int8_t r0[4] = {3, 7, 10, 14}, r1[4] = {-2, 0, 3, 7}, r2[4] = {0, 3, 7, 10};
+                for (int i = 0; i < 4; i++) { shapes[0][i] = r0[i]; shapes[1][i] = r1[i]; shapes[2][i] = r2[i]; }
+                nshapes = 3;
+            } else {
+                static const int8_t c0[4] = {0, 3, 7, 10}, c1[4] = {3, 7, 10, 12}, c2[4] = {-2, 0, 3, 7}, c3[4] = {7, 10, 12, 15};
+                for (int i = 0; i < 4; i++) { shapes[0][i] = c0[i]; shapes[1][i] = c1[i]; shapes[2][i] = c2[i]; shapes[3][i] = c3[i]; }
+                nshapes = 4;
+            }
+        } else { /* CHORD_DOM7 */
+            if (vm == VOICING_HENDRIX) {
+                static const int8_t x0[4] = {0, 4, 10, 15}, x1[4] = {4, 10, 12, 15};
+                for (int i = 0; i < 4; i++) { shapes[0][i] = x0[i]; shapes[1][i] = x1[i]; }
+                nshapes = 2;
+            } else if (vm == VOICING_ROOTLESS) {
+                static const int8_t r0[4] = {4, 7, 10, 14}, r1[4] = {-2, 2, 4, 9};
+                for (int i = 0; i < 4; i++) { shapes[0][i] = r0[i]; shapes[1][i] = r1[i]; }
+                nshapes = 2;
+            } else if (vm == VOICING_JAZZ_9) {
+                static const int8_t j0[4] = {4, 7, 10, 14}, j1[4] = {-2, 2, 4, 7};
+                for (int i = 0; i < 4; i++) { shapes[0][i] = j0[i]; shapes[1][i] = j1[i]; }
+                nshapes = 2;
+            } else {
+                /* VOICING_CLASSIC: clean blues 7th inversions (+ 9th when variation > 75) */
+                if (variation > 75) {
+                    static const int8_t c0[4] = {4, 7, 10, 14}, c1[4] = {-2, 2, 4, 7}, c2[4] = {0, 4, 7, 10};
+                    for (int i = 0; i < 4; i++) { shapes[0][i] = c0[i]; shapes[1][i] = c1[i]; shapes[2][i] = c2[i]; }
+                    nshapes = 3;
+                } else {
+                    static const int8_t c0[4] = {0, 4, 7, 10}, c1[4] = {4, 7, 10, 12}, c2[4] = {-2, 0, 4, 7}, c3[4] = {7, 10, 12, 16};
+                    for (int i = 0; i < 4; i++) { shapes[0][i] = c0[i]; shapes[1][i] = c1[i]; shapes[2][i] = c2[i]; shapes[3][i] = c3[i]; }
+                    nshapes = 4;
                 }
             }
         }
     }
 
-    if (prev_voicing.count == 0) return candidates[0];
+    int target_center = 69; /* A4 center (F4..F5 comping register) */
+    if (prev_voicing.count > 0) {
+        int s = 0;
+        for (uint8_t i = 0; i < prev_voicing.count; i++) s += prev_voicing.notes[i];
+        target_center = s / (int)prev_voicing.count;
+    }
 
-    // Pick candidate with minimum voice-leading distance from previous chord
+    Voicing best = build_stacked_voicing(root, shapes[0], vcount, target_center);
+    if (prev_voicing.count == 0) return best;
+
     int32_t min_dist = 0x7FFF;
-    uint8_t best_idx = 0;
-    for (uint8_t i = 0; i < 4; i++) {
+    for (uint8_t i = 0; i < nshapes; i++) {
+        Voicing cand = build_stacked_voicing(root, shapes[i], vcount, target_center);
         int32_t dist = 0;
-        uint8_t check_count = (candidates[i].count < prev_voicing.count) ? candidates[i].count : prev_voicing.count;
+        uint8_t check_count = (cand.count < prev_voicing.count) ? cand.count : prev_voicing.count;
         for (uint8_t n = 0; n < check_count; n++) {
-            int diff = (int)candidates[i].notes[n] - (int)prev_voicing.notes[n];
+            int diff = (int)cand.notes[n] - (int)prev_voicing.notes[n];
             dist += (diff < 0) ? -diff : diff;
         }
         if (dist < min_dist) {
             min_dist = dist;
-            best_idx = i;
+            best = cand;
         }
     }
-    return candidates[best_idx];
+    return best;
 }
 
 Voicing voice_lead_select(Voicing prev_voicing, ScaleDegree degree, uint8_t root_semitone, uint8_t variation) {

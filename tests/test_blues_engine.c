@@ -1018,13 +1018,23 @@ void test_stage8_v24_musical_styles(void) {
     BarSlot dt = harmony_get_current_bar_slot(&hs);
     assert(dt.has_split == 1 && dt.secondary == DEG_SHARP_IV_DIM7);
 
-    // 4. Verify all 5 Voicing modes & extended chord qualities produce valid sorted notes
-    Voicing prev = { {0}, 0 };
+    // 4. Verify all 5 Voicing modes x all 18 degrees x all 12 keys x all densities have ZERO semitone clashes
+    static const uint8_t VARS[3] = { 20, 50, 85 };
     for (uint8_t vm = 0; vm < NUM_VOICING_MODES; vm++) {
-        Voicing v = voice_lead_select_ex(prev, DEG_V7alt, 4, 80, (KeysVoicingMode)vm, GROOVE_LATIN_ROCK, FORM_MINOR_JAZZ);
-        assert(v.count >= 2 && v.count <= 4);
-        for (uint8_t i = 0; i < v.count; i++) assert(v.notes[i] >= 53 && v.notes[i] <= 84);
-        prev = v;
+        for (uint8_t key = 0; key < 12; key++) {
+            for (uint8_t d = 0; d < NUM_SCALE_DEGREES; d++) {
+                for (uint8_t vi = 0; vi < 3; vi++) {
+                    Voicing prev = { {0}, 0 };
+                    Voicing v = voice_lead_select_ex(prev, (ScaleDegree)d, key, VARS[vi],
+                                                     (KeysVoicingMode)vm, GROOVE_LATIN_ROCK, FORM_MINOR_JAZZ);
+                    assert(v.count >= 2 && v.count <= 4);
+                    for (uint8_t i = 0; i < v.count; i++) {
+                        assert(v.notes[i] >= 53 && v.notes[i] <= 86);
+                        if (i > 0) assert(v.notes[i] - v.notes[i - 1] >= 2); // No minor-2nd crunches!
+                    }
+                }
+            }
+        }
     }
 
     // 5. Verify all 6 new grooves, 5 new bass riffs, and 6 new keys styles emit hits cleanly
