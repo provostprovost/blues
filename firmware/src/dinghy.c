@@ -149,7 +149,7 @@ typedef struct {
 
 static const FactoryPreset FACTORY[NUM_PRESET_SLOTS] = {
     /* name                key groove                 bpm var form               keys                 bass                kit            lead                 play                    easy fx1                amt fx2                amt slide */
-    { "1: TEXAS SHUFFLE",  4, GROOVE_TEXAS_SHUFFLE,   118, 60, FORM_MINOR_BLUES,  KEYS_GRAND_STUDIO,   BASS_REAL_ELECTRIC, DRUM_REAL_KIT, LEAD_REAL_TENOR,     LEAD_PLAY_LEGATO_GLIDE, 1,   LFX_SPRING_REVERB, 35, LFX_OFF,            0, 30 },
+    { "1: TEXAS SHUFFLE",  4, GROOVE_TEXAS_SHUFFLE,   118, 60, FORM_MINOR_BLUES,  KEYS_GRAND_STUDIO,   BASS_REAL_UPRIGHT,  DRUM_REAL_KIT, LEAD_REAL_TENOR,     LEAD_PLAY_LEGATO_GLIDE, 1,   LFX_SPRING_REVERB, 35, LFX_OFF,            0, 30 },
     { "2: SLOW 12/8",      9, GROOVE_SLOW_12_8,        62, 50, FORM_12BAR,        KEYS_TW_JIMMY,       BASS_REAL_ELECTRIC, DRUM_REAL_KIT, LEAD_REAL_GUITAR,    LEAD_PLAY_BLUES_BEND,   0,   LFX_OVERDRIVE,     45, LFX_SPRING_REVERB, 45, 34 },
     { "3: CHICAGO SHUFL",  9, GROOVE_CHICAGO_SWING,   126, 55, FORM_QUICK_CHANGE, KEYS_GRAND_JAZZ,     BASS_REAL_UPRIGHT,  DRUM_REAL_KIT, LEAD_HARMONICA,      LEAD_PLAY_BLUES_BEND,   0,   LFX_OVERDRIVE,     30, LFX_SLAPBACK,      40, 26 },
     { "4: ROCKIN 8S",      4, GROOVE_STRAIGHT_ROCK,   138, 45, FORM_12BAR,        KEYS_GRAND_STUDIO,   BASS_REAL_ELECTRIC, DRUM_REAL_KIT, LEAD_REAL_GUITAR_OD, LEAD_PLAY_POLY,         0,   LFX_DELAY,         30, LFX_OFF,            0, 20 },

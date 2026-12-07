@@ -629,11 +629,13 @@ void dsp_render_block(int32_t *buf, uint32_t num_frames, const PresetConfig *pre
             if (g_bass.pluck_samples > 0) g_bass.pluck_samples--;
 
             if (g_bass.sampled) {
-                /* a real bass: the sample, darker as the note dies away (and dark from the start when muted) */
+                /* a real bass: darker as the note dies away (and dark from the start when muted).
+                 * Keep Growlybass (electric) warm & well below the +-20000 clipper so it never distorts. */
                 int32_t raw = smp_next(&g_bass.smp, g_bass.smp_step);
-                int32_t coef = g_bass.ghost ? 3500 : 9000 + (g_bass.env_q15 >> 1);
+                uint8_t is_ebass = (g_cur_bass_inst == BASS_REAL_ELECTRIC);
+                int32_t coef = g_bass.ghost ? 2800 : (is_ebass ? (4200 + (g_bass.env_q15 >> 3)) : (9000 + (g_bass.env_q15 >> 1)));
                 g_bass_lp += ((raw - g_bass_lp) * coef) >> 15;
-                b_sample = (g_bass_lp * 11) >> 3;
+                b_sample = is_ebass ? ((g_bass_lp * 7) >> 3) : ((g_bass_lp * 10) >> 3);
             } else
             switch (preset->bass_instrument % NUM_BASS_INSTRUMENTS) {
                 case BASS_UPRIGHT:

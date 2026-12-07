@@ -16,7 +16,7 @@
 #define NUM_PRESET_SLOTS          16
 #define PRESET_BLOB_SLOT          0
 #define SETTINGS_MAGIC            0x54423130u /* 'TB10' */
-#define PRESET_MAGIC              0x6Au /* 2.4: new preset layout with voicing & turnaround modes */
+#define PRESET_MAGIC              0x6Bu /* 2.4.2: default Real Upright bass in Preset 1 */
 #define AUTOSAVE_DEBOUNCE_MS      2000
 #define DOUBLE_TAP_WINDOW_MS      250
 
